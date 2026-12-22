@@ -60,6 +60,7 @@ export function MeasureView({ venue, units, measurements, onChange, onSample }: 
       </section>
       <section className="panel" aria-labelledby="findings-title">
         <Findings findings={findings} notes={notes} empty={!measurements.seats.length && !measurements.pairs.length} />
+        <p className="next"><a href="#fix">Next: see your plan</a></p>
       </section>
       {measurements.seats.length > 0 && (
         <section className="panel" aria-labelledby="graphs-title">

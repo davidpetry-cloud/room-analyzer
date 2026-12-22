@@ -41,13 +41,17 @@ function audienceBass(venue: Venue, analysis: Analysis, sources: Vec3[], maxHz: 
 
 const levelAt = (points: Point[], hz: number) => Math.max(...points.filter((p) => Math.abs(p.hz - hz) <= 1).map((p) => p.db));
 
+/** Bass as things stand, worked out once per analysis. An analysis belongs to one venue. */
+const current = new WeakMap<Analysis, Point[]>();
+
 function bassPreview(fix: Fix, problem: Problem, venue: Venue, analysis: Analysis, units: Units): Preview {
   const hz = problem.hz!;
   const subs = venue.speakers.filter((s) => s.kind === 'sub');
   const playing = subs.length ? subs : venue.speakers.filter((s) => s.kind === 'main');
   if (!playing.length) return none('Add a subwoofer or main speaker to see what this should do.');
-  const maxHz = Math.max(analysis.schroederHz, hz + 5, 70);
-  const raw = audienceBass(venue, analysis, playing.map((s) => s.pos), maxHz);
+  const maxHz = Math.max(analysis.schroederHz, 70, ...analysis.problems.flatMap((p) => (p.kind === 'standingWave' ? [p.hz! + 5] : [])));
+  const raw = current.get(analysis) ?? audienceBass(venue, analysis, playing.map((s) => s.pos), maxHz);
+  current.set(analysis, raw);
   const average = raw.reduce((sum, p) => sum + p.db, 0) / raw.length;
   const level = (points: Point[]) => points.map((p) => ({ hz: p.hz, db: p.db - average }));
   const before = level(raw);
@@ -74,7 +78,7 @@ function bassPreview(fix: Fix, problem: Problem, venue: Venue, analysis: Analysi
     .filter((p) => p.kind === 'standingWave' && p !== problem && p.hz! <= maxHz)
     .map((p) => ({ hz: p.hz!, db: levelAt(after, p.hz!) - levelAt(before, p.hz!) }))
     .reduce((a, b) => (b.db > a.db ? b : a), { hz: 0, db: 0 });
-  const tradeOff = worst.db >= NOTICEABLE_DB ? ` But ${worst.hz.toFixed(1)} Hz should get about ${worst.db.toFixed(0)} dB louder.` : '';
+  const tradeOff = worst.db >= NOTICEABLE_DB ? ` It would also make ${worst.hz.toFixed(1)} Hz about ${worst.db.toFixed(0)} dB louder.` : '';
   return {
     kind: 'bass', before, after, atHz: hz, changeDb,
     summary: `With them ${formatLength(toM, units)} ${FROM_WALL[axis]}, ${change}${tradeOff}`,
@@ -128,6 +132,9 @@ function whyNone(fix: Fix, problem: Problem): string {
     return problem.kind === 'standingWave'
       ? 'There is nothing to preview, because angles don’t remove a bass standing wave.'
       : 'There are no numbers for this. The result depends on the angle and size of the panels, so clap and listen as you adjust them.';
+  }
+  if (fix.kind === 'materials' && problem.kind !== 'standingWave') {
+    return 'There are no numbers for this. The result depends on how much you cover, so clap and listen as you add it.';
   }
   if (fix.kind === 'materials') {
     return 'There are no numbers for this, because the result depends on the product and where it is mounted. Ask the maker for test results at this pitch, then measure again.';

@@ -13,6 +13,11 @@ const MEASURE = [
   ['Compare timing.', 'Put the microphone the same distance from the left and right speakers, then press Compare timing. It shows which one arrives first.'],
   ['Read what to fix.', 'Make one change at a time, then measure again to see if it helped.'],
 ];
+const PLAN = [
+  ['Place your seats.', 'On Measure, add how far each seat is from the stage wall and the left wall. With three or more, the app can check its prediction against your room.'],
+  ['Open Fix.', 'It lists every problem, best supported first. Confirmed by both means the prediction and your measurements agree.'],
+  ['Look at the previews.', 'Each one estimates what a change would do before you buy or move anything, and says so when it wouldn’t help.'],
+];
 const VERDICTS = [
   ['Treatment', 'The room needs bass traps, panels or curtains. EQ can’t shorten how long sound lingers.'],
   ['Delay', 'One speaker arrives early. Add the delay shown in your mixer or speaker processor.'],
@@ -31,7 +36,7 @@ export function HelpView() {
     <main className="help">
       <div>
         <h2 tabIndex={-1}>How to use Room Analyzer</h2>
-        <p>Predict finds likely problems from the room’s size. Measure tests the real room with a microphone. You can use either one alone, but they work best together.</p>
+        <p>Predict finds likely problems from the room’s size. Measure tests the real room with a microphone. Fix brings both together in one plan. You can use Predict or Measure alone, but they work best together.</p>
       </div>
       <section className="panel" aria-labelledby="help-predict">
         <h3 id="help-predict">Predict problems without a microphone</h3>
@@ -43,6 +48,11 @@ export function HelpView() {
         <p className="caution">Turn your system down before the first sweep, and protect your hearing. Press Stop or the Escape key to silence it at any time.</p>
         <Steps steps={MEASURE} />
         <p><a href="#measure">Go to Measure</a>. No microphone handy? Press Load sample measurements there to see what results look like.</p>
+      </section>
+      <section className="panel" aria-labelledby="help-plan">
+        <h3 id="help-plan">Decide what to fix</h3>
+        <Steps steps={PLAN} />
+        <p><a href="#fix">Go to Fix</a>.</p>
       </section>
       <section className="panel" aria-labelledby="help-verdicts">
         <h3 id="help-verdicts">What the results mean</h3>

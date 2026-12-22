@@ -179,7 +179,8 @@ export function comparePlan(venue: Venue, analysis: Analysis, measurements: Meas
   if (fit && fit.fit < GOOD_FIT) {
     notes.push('The prediction and the measurement don’t agree well. Check the room’s size, and where the speakers and seats are.');
   } else if (!fit && seats.length) {
-    notes.push(`To confirm a problem, give at least ${PLACED_SEATS} seats a position and place a subwoofer or main speaker.`);
+    const speaker = venue.speakers.some((s) => s.kind !== 'monitor');
+    notes.push(`To check the prediction against your room, give at least ${PLACED_SEATS} seats a position on Measure${speaker ? '' : ', and add a subwoofer or main speaker on Predict'}.`);
   }
   return { items, fit, notes: [...notes, ...measuredNotes] };
 }

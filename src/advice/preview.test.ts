@@ -24,7 +24,7 @@ describe('moving speakers', () => {
     const p = preview(at(80.1), 'placement', 'bass');
     expect(p.changeDb).toBeLessThan(-5);
     expect(p.atHz).toBeCloseTo(80.1, 1);
-    expect(p.summary).toMatch(/^With them 1\.07 m from the stage wall, 80\.1 Hz should be about \d+ dB quieter, averaged over the audience\. But 45\.8 Hz should get about \d+ dB louder\.$/);
+    expect(p.summary).toMatch(/^With them 1\.07 m from the stage wall, 80\.1 Hz should be about \d+ dB quieter, averaged over the audience\. It would also make 45\.8 Hz about \d+ dB louder\.$/);
     expect(p.before.map((q) => q.hz)).toEqual(p.after.map((q) => q.hz));
   });
 
