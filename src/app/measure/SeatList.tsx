@@ -19,7 +19,7 @@ type Props = {
   onPlace: (id: string, place: Place | undefined) => void;
 };
 
-const whereIs = (p: Place, units: Units) => `${formatLength(p.x, units)} from the stage wall, ${formatLength(p.y, units)} from the left wall`;
+const whereIs = (p: Place, units: Units) => `${formatLength(p.x, units)} from the upstage wall, ${formatLength(p.y, units)} from the house left wall`;
 
 export function SeatList({ seats, m, room, units, canMeasure, onRemove, onPlace }: Props) {
   const [typed, setTyped] = useState<string | null>(null);

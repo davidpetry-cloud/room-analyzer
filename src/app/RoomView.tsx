@@ -4,6 +4,8 @@ import type { Room, SurfaceId, Vec3, Venue } from '../acoustics/types';
 import { audienceCenter, type Problem } from '../advice/problems';
 import { INSTRUMENTS } from '../data/instruments';
 import type { SeatResult } from '../measure/analyze';
+import { areaOf, hasStage } from './stagePlan';
+import { StagePlot } from './StagePlot';
 import { formatLength, type Units } from './units';
 import { useWidth } from './useWidth';
 
@@ -17,7 +19,7 @@ type Props = {
   seats?: Seat[];
   onMoveSeat?: (id: string, place: { x: number; y: number }) => void;
 };
-type Item = { id: string; list: 'speakers' | 'instruments' | 'seats'; name: string; kind: string; mark: string; pos: Vec3 };
+export type Item = { id: string; list: 'speakers' | 'instruments' | 'seats'; name: string; kind: string; mark: string; pos: Vec3 };
 type View = 'top' | 'side';
 
 const PAD = 22;
@@ -77,8 +79,9 @@ function pressurePaths(venue: Venue, problem: Problem, view: View, scale: number
     for (let px = 0; px < w; px += CELL) {
       const across = Math.min(px + CELL / 2, w) / scale;
       const down = Math.min(py + CELL / 2, h) / scale;
+      const y = venue.room.widthM - down;
       const p: Vec3 =
-        view === 'top' ? { x: across, y: down, z: center.z } : { x: across, y: center.y, z: venue.room.heightM - down };
+        view === 'top' ? { x: across, y, z: center.z } : { x: across, y: center.y, z: venue.room.heightM - down };
       const pressure = combinedPressure(problem.modes!, venue.room, p);
       const level = Math.min(LEVELS - 1, Math.floor(pressure * LEVELS));
       if (level !== runLevel) {
@@ -96,8 +99,8 @@ const EDGES: Record<View, Partial<Record<SurfaceId, (w: number, h: number) => st
   top: {
     stageWall: (_, h) => `M0 0V${h}`,
     backWall: (w, h) => `M${w} 0V${h}`,
-    leftWall: (w) => `M0 0H${w}`,
-    rightWall: (w, h) => `M0 ${h}H${w}`,
+    leftWall: (w, h) => `M0 ${h}H${w}`,
+    rightWall: (w) => `M0 0H${w}`,
   },
   side: {
     stageWall: (_, h) => `M0 0V${h}`,
@@ -114,7 +117,7 @@ function Drawing({ venue, problem, units, onMove, seats: placed, onMoveSeat, vie
   const depth = top ? room.widthM : room.heightM;
   const w = room.lengthM * scale;
   const h = depth * scale;
-  const down = (p: Vec3) => (top ? p.y : room.heightM - p.z) * scale;
+  const down = (p: Vec3) => (top ? room.widthM - p.y : room.heightM - p.z) * scale;
   const isWave = problem?.kind === 'standingWave';
 
   const move = (item: Item, to: Vec3) => {
@@ -131,15 +134,15 @@ function Drawing({ venue, problem, units, onMove, seats: placed, onMoveSeat, vie
     const box = svg.current!.getBoundingClientRect();
     const x = (e.clientX - box.left - PAD) / scale;
     const d = (e.clientY - box.top - PAD) / scale;
-    move(item, top ? { ...item.pos, x, y: d } : { ...item.pos, x, z: room.heightM - d });
+    move(item, top ? { ...item.pos, x, y: room.widthM - d } : { ...item.pos, x, z: room.heightM - d });
   };
   const nudge = (item: Item) => (e: KeyboardEvent) => {
     const { x, y, z } = item.pos;
     const to: Record<string, Vec3> = {
       ArrowLeft: { x: x - STEP_M, y, z },
       ArrowRight: { x: x + STEP_M, y, z },
-      ArrowUp: { x, y: y - STEP_M, z },
-      ArrowDown: { x, y: y + STEP_M, z },
+      ArrowUp: { x, y: y + STEP_M, z },
+      ArrowDown: { x, y: y - STEP_M, z },
       PageUp: { x, y, z: z + STEP_M },
       PageDown: { x, y, z: z - STEP_M },
     };
@@ -149,21 +152,24 @@ function Drawing({ venue, problem, units, onMove, seats: placed, onMoveSeat, vie
     move(item, target);
   };
 
+  /** From house left, the items nearest house left are in front. */
+  const shown = top ? itemsOf(venue, placed) : itemsOf(venue).sort((a, b) => b.pos.y - a.pos.y);
+
   const rect = (x0: number, x1: number, d0: number, d1: number) => ({
     x: clamp(x0, room.lengthM) * scale,
     y: clamp(d0, depth) * scale,
     width: Math.max(0, clamp(x1, room.lengthM) - clamp(x0, room.lengthM)) * scale,
     height: Math.max(0, clamp(d1, depth) - clamp(d0, depth)) * scale,
   });
-  const stageBox = top ? rect(stage.x0, stage.x1, stage.y0, stage.y1) : rect(stage.x0, stage.x1, room.heightM - stage.heightM, room.heightM);
+  const stageBox = top ? rect(stage.x0, stage.x1, room.widthM - stage.y1, room.widthM - stage.y0) : rect(stage.x0, stage.x1, room.heightM - stage.heightM, room.heightM);
   const seats = top
-    ? rect(audience.x0, audience.x1, audience.y0, audience.y1)
+    ? rect(audience.x0, audience.x1, room.widthM - audience.y1, room.widthM - audience.y0)
     : rect(audience.x0, audience.x1, room.heightM - audience.earHeightM, room.heightM);
 
   const quietLines = isWave && problem.modes!.length === 1
     ? problem.modes!.flatMap((m) => [
         ...(m.n[0] ? nullPositions(room.lengthM, m.n[0]).map((v) => `M${v * scale} 0V${h}`) : []),
-        ...(top && m.n[1] ? nullPositions(room.widthM, m.n[1]).map((v) => `M0 ${v * scale}H${w}`) : []),
+        ...(top && m.n[1] ? nullPositions(room.widthM, m.n[1]).map((v) => `M0 ${(room.widthM - v) * scale}H${w}`) : []),
         ...(!top && m.n[2] ? nullPositions(room.heightM, m.n[2]).map((v) => `M0 ${(room.heightM - v) * scale}H${w}`) : []),
       ])
     : [];
@@ -188,11 +194,18 @@ function Drawing({ venue, problem, units, onMove, seats: placed, onMoveSeat, vie
           </g>
         )}
         {stageBox.width > 0 && stageBox.height > 0 && <StageTape {...stageBox} />}
+        {stageBox.width > 0 && stageBox.height > 0 && (top ? <StageLabels {...stageBox} /> : <SideLabels {...stageBox} floor={h} height={formatLength(stage.heightM, units)} />)}
+        {top && (
+          <g aria-hidden="true">
+            <text className="area-label" x={(Math.max(stageBox.x + stageBox.width, 0) + w) / 2} y={14} textAnchor="middle">House right</text>
+            <text className="area-label" x={(Math.max(stageBox.x + stageBox.width, 0) + w) / 2} y={h - 6} textAnchor="middle">House left</text>
+          </g>
+        )}
         <rect className="room-edge" width={w} height={h} />
         {problem?.surfaces.map((s) => EDGES[view][s] && <path key={s} className="problem-edge" d={EDGES[view][s]!(w, h)} />)}
         <text className="dimension" x={w / 2} y={-8} textAnchor="middle">{formatLength(room.lengthM, units)}</text>
         <text className="dimension" transform={`translate(${w + 15} ${h / 2}) rotate(-90)`} textAnchor="middle">{formatLength(depth, units)}</text>
-        {itemsOf(venue, top ? placed : []).filter((item) => item.pos.x <= room.lengthM && item.pos.y <= room.widthM && item.pos.z <= room.heightM).map((item) => (
+        {shown.filter((item) => item.pos.x <= room.lengthM && item.pos.y <= room.widthM && item.pos.z <= room.heightM).map((item) => (
           <g
             key={item.id}
             className={`marker ${item.kind}${problem?.itemIds.includes(item.id) ? ' involved' : ''}`}
@@ -204,7 +217,7 @@ function Drawing({ venue, problem, units, onMove, seats: placed, onMoveSeat, vie
                   role: 'button',
                   tabIndex: 0,
                   onKeyDown: nudge(item),
-                  'aria-label': `${item.mark} ${item.name}, ${item.list === 'seats' ? 'measured seat, ' : ''}${formatLength(item.pos.x, units)} from the stage wall, ${formatLength(item.pos.y, units)} from the left wall${item.list === 'seats' ? '. Arrow keys move it.' : `, ${formatLength(item.pos.z, units)} high. Arrow keys move it, Page Up and Page Down change its height.`}`,
+                  'aria-label': `${item.mark} ${item.name}, ${item.list === 'seats' ? 'measured seat, ' : ''}${areaOf(venue, item.pos)}, ${formatLength(item.pos.x, units)} from the upstage wall, ${formatLength(item.pos.y, units)} from the house left wall${item.list === 'seats' ? '. Arrow keys move it.' : `, ${formatLength(item.pos.z, units)} above the house floor. Arrow keys move it, Page Up and Page Down change its height.`}`,
                 }
               : { 'aria-hidden': true })}
           >
@@ -233,6 +246,35 @@ function StageTape({ x, y, width, height }: { x: number; y: number; width: numbe
   );
 }
 
+/** Names each side of the stage. On a small screen, only the stage plot has room for all four. */
+function StageLabels({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+  const middle = y + height / 2;
+  return (
+    <g aria-hidden="true">
+      <text className="area-label" x={x + width / 2} y={y > 16 ? y - 5 : y + 18} textAnchor="middle">Stage left</text>
+      <text className="area-label" x={x + width / 2} y={y > 16 ? y + height + 14 : y + height - 9} textAnchor="middle">Stage right</text>
+      {width >= 130 && (
+        <>
+          <text className="area-label" transform={`translate(${x + 16} ${middle}) rotate(-90)`} textAnchor="middle">Upstage</text>
+          <text className="area-label" transform={`translate(${x + width - 7} ${middle}) rotate(-90)`} textAnchor="middle">Downstage</text>
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Under the floor in the side view, where they can't cover the stage. */
+function SideLabels({ x, width, floor, height }: { x: number; width: number; floor: number; height: string }) {
+  if (width < 130) return null;
+  return (
+    <g aria-hidden="true">
+      <text className="area-label" x={x} y={floor + 16}>Upstage</text>
+      <text className="area-label" x={x + width} y={floor + 16} textAnchor="end">Downstage</text>
+      <text className="dimension" x={x + width + 16} y={floor + 16}>Stage {height} high</text>
+    </g>
+  );
+}
+
 export function RoomView({ venue, problem, units, onMove, seats, onMoveSeat }: Props) {
   const [box, width] = useWidth<HTMLDivElement>(640);
   const { lengthM, widthM, heightM } = venue.room;
@@ -245,11 +287,11 @@ export function RoomView({ venue, problem, units, onMove, seats, onMoveSeat }: P
   return (
     <div className="room-view" ref={box}>
       <figure>
-        <figcaption>Seen from above{isWave && `, ${problem.hz!.toFixed(1)} Hz at ear height`}</figcaption>
+        <figcaption>Room, seen from above{isWave && `, ${problem.hz!.toFixed(1)} Hz at ear height`}</figcaption>
         <Drawing {...shared} view="top" />
       </figure>
       <figure>
-        <figcaption>Seen from the side{isWave && `, ${problem.hz!.toFixed(1)} Hz through the middle of the audience`}</figcaption>
+        <figcaption>Seen from the side, standing at house left{isWave && `, ${problem.hz!.toFixed(1)} Hz through the middle of the audience`}</figcaption>
         <Drawing {...shared} view="side" />
       </figure>
       {isWave && (
@@ -265,12 +307,18 @@ export function RoomView({ venue, problem, units, onMove, seats, onMoveSeat }: P
           )}
         </p>
       )}
+      {hasStage(venue) && (
+        <figure>
+          <figcaption>Stage up close, seen from above</figcaption>
+          <StagePlot venue={venue} items={itemsOf(venue)} units={units} width={width} />
+        </figure>
+      )}
       {key.length > 0 && (
         <ul className="marker-key" aria-label="Items in the drawing">
           {key.map((i) => <li key={i.id}><b>{i.mark}</b> {i.name}</li>)}
         </ul>
       )}
-      <p className="graph-note">Drag an item to move it, or select it and use the arrow keys.</p>
+      <p className="graph-note">Drag an item in the room drawings to move it, or select it in the top one and use the arrow keys.</p>
     </div>
   );
 }

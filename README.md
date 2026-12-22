@@ -50,7 +50,7 @@ Open **Fix** to see one plan, with the best supported problems first. Each one s
 - **Possible match:** both point to it, but the app can't check how well the prediction fits your room, or the fit is poor
 - **Confirmed by both:** both point to it, and the prediction fits your room at three or more seats, each at least 1 m (3.3 ft) apart
 
-To let the app check that fit, add each seat's distance from the stage wall and the left wall on **Measure**.
+To let the app check that fit, add each seat's distance from the upstage wall and the house left wall on **Measure**.
 
 Previews estimate what a change would do before you move or buy anything, and say so when it wouldn't help or would make another pitch louder. Bass traps and angled panels get no numbers, because the result depends on the product. Press **Print plan** to take it with you on paper or save it as a PDF.
 

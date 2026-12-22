@@ -141,7 +141,7 @@ describe('after review', () => {
 
   it('keeps speakers out of the audience', () => {
     const [placement] = fixesOf(demoVenue, isMode('4,0,0'));
-    expect(placement!.action).toContain('1.88 m from the stage wall');
+    expect(placement!.action).toContain('1.88 m from the upstage wall');
     expect(placement!.action).not.toMatch(/5\.63|9\.38|13\.13/);
     const [crowded] = fixesOf({ ...demoVenue, audience: { ...demoVenue.audience, x0: 0.5, x1: 14.5 } }, isMode('2,0,0'));
     expect(crowded).toMatchObject({ recommended: false });

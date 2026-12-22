@@ -28,6 +28,6 @@ it('moving a seat on the room plan updates its fields on Measure', () => {
     location.hash = '#measure';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
-  expect(screen.getByText('9.1 m from the stage wall, 5 m from the left wall')).toBeTruthy();
+  expect(screen.getByText('9.1 m from the upstage wall, 5 m from the house left wall')).toBeTruthy();
   expect(screen.getByDisplayValue('9.1')).toBeTruthy();
 });

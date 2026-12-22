@@ -175,6 +175,11 @@ details[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
 .level-5 { fill: var(--l5); background: var(--l5); }
 .quiet-line { stroke: var(--quiet-line); stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; }
 .audience, .stage-outline { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 6 4; }
+.stage-floor { fill: var(--panel); }
+.stage-thirds { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; }
+.stage-area { font-size: 12px; fill: var(--muted); }
+.measure { fill: none; stroke: var(--ink); stroke-width: 1; }
+.stage-plot .marker { cursor: default; touch-action: auto; }
 .tape { fill: none; stroke: var(--amber); stroke-width: 6; }
 .area-label, .dimension, .tick { font-size: 13px; fill: var(--ink); }
 .area-label { font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }

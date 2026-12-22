@@ -123,7 +123,7 @@ function matchBooms(waves: Problem[], booms: Boom[]): Map<string, Boom[]> {
   return matched;
 }
 
-/** The predicted problem that says one of exactly two mains is early. The left one is nearer the left wall. */
+/** The predicted problem that says one of exactly two mains is early. The left one is nearer the house left wall. */
 function earlyMain(venue: Venue, side: 'left' | 'right', problems: Problem[]): Problem | undefined {
   const mains = fitToRoom(venue).venue.speakers.filter((s) => s.kind === 'main').sort((a, b) => a.pos.y - b.pos.y);
   if (mains.length !== 2 || mains[0].pos.y === mains[1].pos.y) return undefined;
