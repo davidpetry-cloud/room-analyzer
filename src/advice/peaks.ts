@@ -1,5 +1,6 @@
 import type { PeakFilter } from '../acoustics/eq';
 import { averageLevels, GRID, median } from '../measure/curves';
+import type { Usable } from './usable';
 
 /** One seat's false peaks look just like real ones, so advice needs agreement between seats. */
 export const LEAST_SEATS = 3;
@@ -33,8 +34,8 @@ function standout(levelDb: Seat, narrowTo: number): number[] {
 const share = (seats: number[][], test: (seat: number[]) => boolean) => seats.filter(test).length / seats.length;
 const around = (seat: number[], i: number) => seat.slice(Math.max(0, i - 2), i + 3);
 
-/** Cuts for peaks that most seats share. Never boosts. */
-export function suggestCuts(seats: Seat[], schroederHz: number): PeakFilter[] {
+/** Cuts for peaks that most seats share and heard clearly. Never boosts. */
+export function suggestCuts(seats: Seat[], schroederHz: number, { from, to, clear }: Usable): PeakFilter[] {
   if (seats.length < LEAST_SEATS) return [];
   const narrowTo = Math.max(schroederHz, NARROW_TO_HZ);
   const each = seats.map((s) => standout(s, narrowTo));
@@ -43,6 +44,7 @@ export function suggestCuts(seats: Seat[], schroederHz: number): PeakFilter[] {
   const peaks = all
     .map((height, i) => ({ height, i }))
     .filter(({ height, i }) => i > 0 && i < all.length - 1 && height >= LEAST_PEAK_DB && height >= all[i - 1] && height > all[i + 1])
+    .filter(({ i }) => i >= from && i <= to && clear[i - 1] && clear[i] && clear[i + 1])
     .filter(({ i }) => share(each, (s) => Math.max(...around(s, i)) >= LEAST_IN_SEAT_DB) >= AGREE)
     .sort((a, b) => b.height - a.height);
   const kept: typeof peaks = [];
@@ -65,14 +67,14 @@ export function suggestCuts(seats: Seat[], schroederHz: number): PeakFilter[] {
 
 export type Dip = { hz: number; shared: boolean };
 
-/** The deepest dips, and whether most seats share them. Cancellations by the room move from seat to seat. */
-export function findDips(seats: Seat[], schroederHz: number): Dip[] {
+/** The deepest dips inside the range the speakers cover, and whether most seats share them. Cancellations by the room move from seat to seat. */
+export function findDips(seats: Seat[], schroederHz: number, { from, to }: Usable): Dip[] {
   if (seats.length < LEAST_SEATS) return [];
   const narrowTo = Math.max(schroederHz, NARROW_TO_HZ);
   const each = seats.map((s) => standout(s, narrowTo));
   const all = standout(averageLevels(seats), narrowTo);
   const dips = each
-    .flatMap((s) => s.map((height, i) => ({ height, i })).filter(({ height, i }) => i > 0 && i < s.length - 1 && height <= -LEAST_DIP_DB && height <= s[i - 1] && height < s[i + 1]))
+    .flatMap((s) => s.map((height, i) => ({ height, i })).filter(({ height, i }) => i > Math.max(0, from) && i < Math.min(s.length - 1, to) && height <= -LEAST_DIP_DB && height <= s[i - 1] && height < s[i + 1]))
     .sort((a, b) => a.height - b.height);
   const kept: typeof dips = [];
   for (const d of dips) if (kept.length < MOST_DIPS && kept.every((k) => Math.abs(k.i - d.i) >= SAME_PEAK)) kept.push(d);

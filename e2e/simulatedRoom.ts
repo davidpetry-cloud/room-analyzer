@@ -66,7 +66,8 @@ export const playingNow = (page: Page) =>
     if (!meter || meter.context.state === 'closed') return 0;
     const wave = new Float32Array(meter.fftSize);
     meter.getFloatTimeDomainData(wave);
-    return Math.max(...wave.map(Math.abs));
+    // Only the newest few milliseconds. The rest of the meter still holds sound from before a stop.
+    return Math.max(...wave.slice(-256).map(Math.abs));
   });
 
 export const microphoneState = (page: Page) =>

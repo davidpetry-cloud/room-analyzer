@@ -19,13 +19,13 @@ export function sampleMeasurements(sampleRate = 48000): Measurements {
   const seats = SEATS.map(({ delayMs, ...label }, i) => {
     const timeline = seatTimeline(sampleRate, 'both', LEVEL_DB, 3);
     const heard = simulateRecording(timeline, { left: room(delayMs, 2 * i + 1), right: room(delayMs, 2 * i + 2) }, { ...CONDITIONS, seed: 50 + i });
-    const result = analyzeSeat(heard, timeline, { ...label, source: 'simulated', output: 'both' });
+    const result = analyzeSeat(heard, timeline, { ...label, source: 'simulated', output: 'both', processed: false });
     if (!result.ok) throw new Error(`Sample seat failed: ${result.reason}`);
     return result.seat;
   });
   const timeline = pairTimeline(sampleRate, LEVEL_DB);
   const heard = simulateRecording(timeline, { left: room(10, 7), right: room(19.9, 8) }, { ...CONDITIONS, seed: 60 });
-  const result = analyzePair(heard, timeline, { id: 'sample-pair', name: 'Left side', source: 'simulated' });
+  const result = analyzePair(heard, timeline, { id: 'sample-pair', name: 'Center line', source: 'simulated' });
   if (!result.ok) throw new Error(`Sample timing failed: ${result.reason}`);
   return { seats, pairs: [result.pair] };
 }

@@ -52,7 +52,7 @@ export function TimingPanel({ pairs, m, canMeasure, onRemove }: Props) {
         <p>You have compared timing at {MAX_SEATS} positions, the most this app keeps. Remove one to add another.</p>
       ) : (
         <div className="measure-form">
-          <p>Finds out which speaker reaches you first. Keep the microphone still while both sides play.</p>
+          <p>Finds out which speaker reaches you first. Start on the center line, the same distance from both speakers. Keep the microphone still while both sides play.</p>
           <div className="row">
             <button type="button" disabled={busy} onClick={() => void m.playSide('left')}>Play left</button>
             <button type="button" disabled={busy} onClick={() => void m.playSide('right')}>Play right</button>

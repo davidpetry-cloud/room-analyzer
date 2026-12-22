@@ -23,9 +23,9 @@ const TABLE_PITCHES = GRID.map((hz, i) => ({ hz, i })).filter(({ i }) => i % 8 =
 const pitch = (hz: number) => `${hz.toFixed(0)} Hz`;
 const onGrid = (values: readonly (number | null)[]) => GRID.map((x, i) => ({ x, y: values[i] }));
 
-type Props = { seats: SeatResult[]; findings: Finding[]; quiet: boolean };
+type Props = { seats: SeatResult[]; findings: Finding[]; quiet: boolean; levelDb: number };
 
-export function SeatGraphs({ seats, findings, quiet }: Props) {
+export function SeatGraphs({ seats, findings, quiet, levelDb }: Props) {
   const [pickedOutput, setPickedOutput] = useState<Output>();
   const [pickedId, setPickedId] = useState<string>();
   const outputs = (Object.keys(OUTPUTS) as Output[]).filter((o) => seats.some((s) => s.output === o));
@@ -48,7 +48,7 @@ export function SeatGraphs({ seats, findings, quiet }: Props) {
           </SelectField>
         </div>
       )}
-      <Response group={group} seat={seat} cuts={cuts.map((c) => c.hz)} quiet={quiet} />
+      <Response group={group} seat={seat} cuts={cuts.map((c) => c.hz)} quiet={quiet} levelDb={levelDb} />
       <WaterfallChart seat={seat} />
       <DecayTable seat={seat} />
       <Reflections seat={seat} />
@@ -57,7 +57,7 @@ export function SeatGraphs({ seats, findings, quiet }: Props) {
   );
 }
 
-function Response({ group, seat, cuts, quiet }: { group: SeatResult[]; seat: SeatResult; cuts: number[]; quiet: boolean }) {
+function Response({ group, seat, cuts, quiet, levelDb }: { group: SeatResult[]; seat: SeatResult; cuts: number[]; quiet: boolean; levelDb: number }) {
   const average = averageLevels(group.map((s) => s.levelDb));
   const middle = median(average);
   const centered = (levels: number[]) => levels.map((v) => v - middle);
@@ -98,7 +98,7 @@ function Response({ group, seat, cuts, quiet }: { group: SeatResult[]; seat: Sea
         </ul>
       )}
       <p className="graph-note">{`Levels are relative, not loudness readings.${calibrated ? '' : ' Uncalibrated microphone: the lowest and highest pitches are the least reliable.'}`}</p>
-      <Listen points={GRID.map((hz, i) => ({ hz, db: main[i] }))} louder="louder sound" quiet={quiet} />
+      <Listen points={GRID.map((hz, i) => ({ hz, db: main[i] }))} louder="louder sound" quiet={quiet} levelDb={levelDb} />
     </LineChart>
   );
 }

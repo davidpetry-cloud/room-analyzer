@@ -10,7 +10,7 @@ const file = (venue: unknown, extra = {}) => JSON.stringify({ app: 'room-analyze
 const change = (patch: object) => file({ ...demoVenue, ...patch });
 
 const seat: SeatResult = {
-  id: 'a', name: 'Front row', source: 'measured', output: 'both', calibrated: false, signalToNoiseDb: 31.25,
+  id: 'a', name: 'Front row', source: 'measured', output: 'both', calibrated: false, processed: true, clearDb: Array(240).fill(12.5), signalToNoiseDb: 31.25,
   levelDb: Array(240).fill(-12.34), phaseDeg: [null, ...Array(239).fill(-123.45)], impulse: Array(400).fill(0.12),
   waterfall: { stepMs: 50, hz: WATERFALL_HZ, db: Array.from({ length: 16 }, () => Array(60).fill(-34.56)) },
   decay: { 125: null, 250: { seconds: 1.2, method: 'T20' }, 500: { seconds: 1.1, method: 'T30' }, 1000: null, 2000: null, 4000: null },

@@ -8,7 +8,7 @@ const FS = 48000;
 const room = (delayMs = 40, seed = 1): SimRoom => ({ delayMs, decayS: 0.8, seed });
 const t = seatTimeline(FS, 'left', -22, 2);
 const who = { id: 'a', name: 'Front row', source: 'measured' } as const;
-const seat = { ...who, output: 'left' } as const;
+const seat = { ...who, output: 'left', processed: false } as const;
 const record = (noise: number) => simulateRecording(t, { left: room(), right: room() }, { noise, driftPpm: 0, seed: 2 });
 /** Noise that puts the sweep this many dB above it. */
 const noiseFor = (db: number) => {

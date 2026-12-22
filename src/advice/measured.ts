@@ -3,11 +3,12 @@ import type { PeakFilter } from '../acoustics/eq';
 import type { Band, Venue } from '../acoustics/types';
 import { formatArea, type Units } from '../app/units';
 import type { PairResult, SeatResult } from '../measure/analyze';
-import { median, ringTimes, WATERFALL_HZ } from '../measure/curves';
+import { GRID, median, RING_WINDOW_S, ringTimes, WATERFALL_HZ } from '../measure/curves';
 import type { Output, Side } from '../measure/types';
 import { FIRE, RIGGER } from './fixes';
 import { findDips, LEAST_SEATS, suggestCuts } from './peaks';
 import { DECAY_TARGET } from './problems';
+import { usablePitches } from './usable';
 
 export type Measurements = { seats: SeatResult[]; pairs: PairResult[] };
 export const NO_MEASUREMENTS: Measurements = { seats: [], pairs: [] };
@@ -29,11 +30,16 @@ export type Finding = {
 };
 type Draft = Omit<Finding, 'label'>;
 
-const ALIGNED_MS = 0.1;
+/** About 34 cm of travel. Smaller differences come and go as people move. */
+const ALIGNED_MS = 1;
 /** About 17 meters of travel. Farther apart than speakers in one system usually are. */
 const SUSPICIOUS_MS = 50;
 const BASS_TRAPS_TO_HZ = 177;
 const RINGS_LONGER = 1.3;
+/** A system that covers this much needs no note about its range. */
+const LOW_ENOUGH_HZ = 32;
+const HIGH_ENOUGH_HZ = 14000;
+const inWords = new Intl.ListFormat('en-US', { type: 'conjunction' });
 const BASS_LINGERS = 1.4;
 const TREATMENT_SAFETY = [RIGGER, FIRE];
 
@@ -46,10 +52,20 @@ function averageDecay(seats: SeatResult[], bands: Band[]): number | undefined {
   return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : undefined;
 }
 
-/** How long one pitch rings, in the middle seat. */
+/** A fade must stay this far above the noise before it says anything about ringing. */
+const FADE_MARGIN_DB = 6;
+
+/** How long one pitch rings, in the middle seat. Zero when steady noise could be what lingers. */
 function ringS(seats: SeatResult[], hz: number): number {
+  const on = GRID.reduce((best, p, i) => (Math.abs(p - hz) < Math.abs(GRID[best] - hz) ? i : best), 0);
   const at = WATERFALL_HZ.reduce((best, p, i) => (Math.abs(Math.log(p / hz)) < Math.abs(Math.log(WATERFALL_HZ[best] / hz)) ? i : best), 0);
-  return median(seats.map((s) => ringTimes(s.waterfall)[at]));
+  return median(
+    seats.map((s) => {
+      const seconds = ringTimes(s.waterfall)[at];
+      const fallDb = (60 * RING_WINDOW_S) / seconds;
+      return fallDb <= s.clearDb[on] - FADE_MARGIN_DB ? seconds : 0;
+    }),
+  );
 }
 
 function decayFindings(seats: SeatResult[], venue: Venue, units: Units): { drafts: Draft[]; notes: string[]; mid: number } {
@@ -91,7 +107,7 @@ function decayFindings(seats: SeatResult[], venue: Venue, units: Units): { draft
   return { drafts, notes: [], mid };
 }
 
-function toneFindings(group: SeatResult[], schroeder: number, midS: number): Draft[] {
+function toneFindings(group: SeatResult[], schroeder: number, midS: number): { drafts: Draft[]; notes: string[] } {
   const { output } = group[0];
   const from = output === 'both' ? '' : ` from the ${output} speaker`;
   const curves = group.map((s) => s.levelDb);
@@ -99,8 +115,13 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): Dra
     ? ' Your microphone isn’t calibrated, so part of this could be the microphone. Check by ear.'
     : '';
   const drafts: Draft[] = [];
+  const usable = usablePitches(group);
+  if (!usable) return { drafts, notes: ['Too few pitches were heard clearly to give EQ advice. Wait for quiet, then repeat.'] };
+  const notes = GRID[usable.from] > LOW_ENOUGH_HZ || GRID[usable.to] < HIGH_ENOUGH_HZ
+    ? [`Your speakers and microphone cover about ${GRID[usable.from].toFixed(0)} Hz to ${GRID[usable.to].toFixed(0)} Hz here${from}. Pitches outside that were too weak or noisy to judge, so there is no advice about them.`]
+    : [];
 
-  for (const eq of suggestCuts(curves, schroeder)) {
+  for (const eq of suggestCuts(curves, schroeder, usable)) {
     const pitch = `${eq.hz.toFixed(0)} Hz`;
     const ring = ringS(group, eq.hz);
     const rings = ring > RINGS_LONGER * midS;
@@ -131,7 +152,7 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): Dra
     });
   }
 
-  for (const { hz, shared } of findDips(curves, schroeder)) {
+  for (const { hz, shared } of findDips(curves, schroeder, usable)) {
     const pitch = `${hz.toFixed(0)} Hz`;
     drafts.push(
       shared
@@ -155,7 +176,7 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): Dra
           },
     );
   }
-  return drafts;
+  return { drafts, notes };
 }
 
 function delayFindings(pairs: PairResult[]): { drafts: Draft[]; notes: string[] } {
@@ -182,10 +203,15 @@ function delayFindings(pairs: PairResult[]): { drafts: Draft[]; notes: string[] 
     );
     return { drafts: [], notes };
   }
+  const worstNow = Math.max(...real.map((p) => Math.abs(p.timing.offsetMs)));
+  if (worstMs >= worstNow) {
+    notes.push('Which speaker arrives first depends on the seat, so one delay would only move the problem. Leave the delay as it is.');
+    return { drafts: [], notes };
+  }
   const side: Side = offset > 0 ? 'left' : 'right';
   const fits =
     real.length === 1
-      ? `This is exact only at ${real[0].name}. Measure more seats to see how well it fits them.`
+      ? `This is exact only at ${real[0].name}. If that isn’t on the center line between the speakers, leave the delay alone, because the seat causes the difference.`
       : `At ${worst.name}, where it fits worst, the speakers would still be ${worstMs} ms apart.`;
   return {
     notes,
@@ -217,7 +243,15 @@ export function measuredFindings({ seats, pairs }: Measurements, venue: Venue, u
     const schroeder = schroederHz(decay.mid, volumeM3(venue.room));
     const groups = (['both', 'left', 'right'] as const).map((o) => seats.filter((s) => s.output === o)).filter((g) => g.length >= LEAST_SEATS);
     if (!groups.length) notes.push(`Measure at least ${LEAST_SEATS} seats with the same speakers before setting EQ. One seat can mislead.`);
-    for (const group of groups) drafts.push(...toneFindings(group, schroeder, decay.mid));
+    for (const group of groups) {
+      const tone = toneFindings(group, schroeder, decay.mid);
+      drafts.push(...tone.drafts);
+      notes.push(...tone.notes);
+    }
+    const processed = seats.filter((s) => s.processed);
+    if (processed.length) {
+      notes.push(`The computer was changing the microphone’s sound at ${inWords.format(processed.map((s) => s.name))}, so don’t rely on those results. Turn off noise suppression, echo cancellation and automatic gain, then repeat.`);
+    }
   }
   if (pairs.length) {
     const delay = delayFindings(pairs);

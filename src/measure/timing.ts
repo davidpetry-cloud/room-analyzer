@@ -1,5 +1,6 @@
 import { averageLevels, GRID, levels } from './curves';
 import { combineSpectra, powerOfTwo } from './fft';
+import { clearness, sweepWasHeard } from './heard';
 import { deconvolve, firstArrival, refinePeak, resample } from './impulse';
 import { sweep, type Timeline } from './signals';
 import { CHIRP, SWEEP, type Recording } from './types';
@@ -13,7 +14,7 @@ export type PairTiming =
       /** Both sides sounded the same, so they are probably the same speaker. */
       identical: boolean;
     }
-  | { ok: false; reason: 'noChirp' | 'drift' | 'subwoofer' };
+  | { ok: false; reason: 'noChirp' | 'drift' | 'subwoofer' | 'oneSide' };
 
 const CHIRP_STANDS_OUT = 8;
 /** Quieter than this is rounding error, not sound. */
@@ -81,10 +82,10 @@ export function pairTiming({ samples, sampleRate }: Recording, { marks }: Timeli
 
   const played = sweep(sampleRate, SWEEP);
   const slot = marks.right - marks.left;
-  const heard = (from: number) =>
-    deconvolve(steady.subarray(from, from + slot), played, sampleRate).slice(0, slot - played.length);
-  const left = heard(marks.left);
-  const right = heard(marks.right);
+  const kept = slot - played.length;
+  const lined = [marks.left, marks.right].map((from) => deconvolve(steady.subarray(from, from + slot), played, sampleRate));
+  if (!lined.every((side) => sweepWasHeard(clearness(side, kept, played.length, sampleRate)))) return { ok: false, reason: 'oneSide' };
+  const [left, right] = lined.map((side) => side.slice(0, kept));
   if (lacksTreble(left, sampleRate) || lacksTreble(right, sampleRate)) return { ok: false, reason: 'subwoofer' };
 
   const atLeft = firstArrival(left);

@@ -14,13 +14,15 @@ import { App } from '../App';
 import { exportProject } from '../storage';
 import { MeasureView } from './MeasureView';
 import { MESSAGES } from './messages';
+import * as sonify from '../sonify';
 
 vi.mock('../../audio/analysis');
 vi.mock('../../audio/microphone');
 vi.mock('../../audio/session');
+vi.mock('../sonify');
 
 const seat = (id: string, name: string): SeatResult => ({
-  id, name, source: 'measured', output: 'both', calibrated: false, signalToNoiseDb: 40,
+  id, name, source: 'measured', output: 'both', calibrated: false, processed: false, clearDb: Array(240).fill(60), signalToNoiseDb: 40,
   levelDb: Array(240).fill(0), phaseDeg: Array(240).fill(0), impulse: [...Array(10).fill(0), 1, ...Array(389).fill(0)],
   waterfall: { stepMs: 50, hz: WATERFALL_HZ, db: Array.from({ length: 16 }, (_, k) => Array(60).fill(-3 * k)) },
   decay: { 125: null, 250: null, 500: { seconds: 1, method: 'T30' }, 1000: { seconds: 1, method: 'T30' }, 2000: null, 4000: null },
@@ -46,6 +48,7 @@ beforeEach(() => {
   vi.mocked(microphone.listMicrophones).mockResolvedValue([{ id: 'usb', label: 'USB mic' }, { id: 'in', label: 'Built-in' }]);
   vi.mocked(session.playAndRecord).mockImplementation(() => ({ result: new Promise((r) => (endRun = r)), stop: stopRun }));
   vi.mocked(session.playCheck).mockResolvedValue(undefined);
+  vi.mocked(sonify.playCurve).mockReturnValue(() => {});
   vi.mocked(analysis.analyzeSeatInWorker).mockImplementation(async (_r, _t, o) => ({ ok: true, seat: seat(o.id, o.name) }));
   vi.mocked(analysis.sampleInWorker).mockResolvedValue(sample);
   vi.mocked(analysis.analyzePairInWorker).mockImplementation(async (_r, _t, o) => ({
@@ -145,7 +148,7 @@ it('can be canceled while the result is being worked out', async () => {
   expect(screen.queryByText('Late')).toBeNull();
 });
 
-it.each(['unplugged', 'sampleRate', 'lost'] as const)('explains %s and keeps earlier results', async (reason) => {
+it.each(['unplugged', 'sampleRate', 'lowRate', 'lost'] as const)('explains %s and keeps earlier results', async (reason) => {
   const { user } = await ready({ seats: [seat('a', 'Bar')], pairs: [] });
   await user.click(button('Measure this seat'));
   await finish({ ok: false, reason });
@@ -153,7 +156,7 @@ it.each(['unplugged', 'sampleRate', 'lost'] as const)('explains %s and keeps ear
   expect(screen.getByRole('heading', { name: 'Bar' })).toBeTruthy();
 });
 
-it.each(['silent', 'clipped', 'noisy'] as const)('refuses a %s recording and says what to do', async (reason) => {
+it.each(['silent', 'clipped', 'noisy', 'unheard'] as const)('refuses a %s recording and says what to do', async (reason) => {
   vi.mocked(analysis.analyzeSeatInWorker).mockResolvedValue({ ok: false, reason });
   const { user } = await ready();
   await user.click(button('Measure this seat'));
@@ -268,4 +271,98 @@ it('never mixes sample and real measurements', async () => {
   const list = screen.getByRole('list', { name: 'Measured seats' });
   expect(within(list).getAllByRole('listitem')).toHaveLength(1);
   expect(within(list).queryByText('Sample seat')).toBeNull();
+});
+
+it('never plays a graph louder than the level you set', async () => {
+  const { user } = await ready({ seats: [seat('a', 'Bar')], pairs: [] });
+  await user.click(button('Listen to this graph'));
+  expect(vi.mocked(sonify.playCurve).mock.calls[0][3]).toBe(-40);
+  expect(screen.getByText(/no louder than the level you set/)).toBeTruthy();
+});
+
+it('tells the analysis when the computer is changing the sound', async () => {
+  const { user } = await ready();
+  await user.click(button('Measure this seat'));
+  await finish(recorded);
+  expect(vi.mocked(analysis.analyzeSeatInWorker).mock.calls[0][2].processed).toBe(true);
+});
+
+it('keeps the microphone list and its focus while switching', async () => {
+  const { user } = await ready();
+  let opened!: (r: Awaited<ReturnType<typeof microphone.openMicrophone>>) => void;
+  vi.mocked(microphone.openMicrophone).mockReturnValue(new Promise((r) => (opened = r)));
+  const list = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Microphone' });
+  list.focus();
+  await user.selectOptions(list, 'Built-in');
+  expect(document.activeElement).toBe(list);
+  expect(list.value).toBe('in');
+  expect(screen.queryByText('Microphone is on')).toBeNull();
+  expect(button('Measure this seat').disabled).toBe(true);
+  await act(async () => opened({ ok: true, mic: { ...mic, id: 'in', label: 'Built-in' } }));
+  expect(document.activeElement).toBe(list);
+  expect(list.value).toBe('in');
+  expect(screen.getByText('Microphone is on')).toBeTruthy();
+});
+
+it('keeps focus on the page when the other microphone won’t open', async () => {
+  const { user } = await ready();
+  vi.mocked(microphone.openMicrophone).mockResolvedValue({ ok: false, reason: 'busy' });
+  const list = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Microphone' });
+  list.focus();
+  await user.selectOptions(list, 'Built-in');
+  expect(screen.getByRole('alert').textContent).toBe(MESSAGES.busy);
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Microphone' }));
+});
+
+it('uses the last microphone chosen, even if an earlier one opens later', async () => {
+  const { user } = await ready();
+  const opened: ((r: Awaited<ReturnType<typeof microphone.openMicrophone>>) => void)[] = [];
+  vi.mocked(microphone.openMicrophone).mockImplementation(() => new Promise((r) => opened.push(r)));
+  const list = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Microphone' });
+  await user.selectOptions(list, 'Built-in');
+  await user.selectOptions(list, 'USB mic');
+  const stopEarly = vi.fn();
+  await act(async () => opened[1]({ ok: true, mic }));
+  await act(async () => opened[0]({ ok: true, mic: { ...mic, id: 'in', label: 'Built-in', stop: stopEarly } }));
+  expect(stopEarly).toHaveBeenCalled();
+  expect(list.value).toBe('usb');
+});
+
+async function openApp(own: SeatResult[]) {
+  const user = userEvent.setup();
+  localStorage.setItem('room-analyzer.project', exportProject({ venue: demoVenue, measurements: { seats: own, pairs: [] } }));
+  location.hash = '#measure';
+  render(<App />);
+  await user.click(button('Load sample measurements'));
+  await screen.findByRole('heading', { name: 'Sample seat' });
+  await user.click(button('Turn on microphone'));
+  await user.click(button('Measure this seat'));
+  await finish(recorded);
+  return user;
+}
+
+it('stops offering to remove the sample once a real seat has replaced it', async () => {
+  await openApp([]);
+  expect(screen.queryByRole('heading', { name: 'Sample seat' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Remove sample measurements' })).toBeNull();
+});
+
+it('puts your own seats back when a real seat replaces the sample', async () => {
+  await openApp([seat('a', 'Bar'), seat('b', 'Door')]);
+  const list = screen.getByRole('list', { name: 'Measured seats' });
+  expect(within(list).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Bar', 'Door', expect.stringMatching(/^Seat/)]);
+  expect(screen.queryByRole('button', { name: 'Go back to your measurements' })).toBeNull();
+});
+
+it('announces when the latest result could not be saved', async () => {
+  const user = userEvent.setup();
+  location.hash = '#measure';
+  render(<App />);
+  await user.click(button('Turn on microphone'));
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+  await user.click(button('Measure this seat'));
+  await finish(recorded);
+  const warning = await screen.findByText(/latest changes aren’t saved in this browser/, {}, { timeout: 2000 });
+  expect(warning.closest('[aria-live="assertive"]')).toBeTruthy();
+  full.mockRestore();
 });

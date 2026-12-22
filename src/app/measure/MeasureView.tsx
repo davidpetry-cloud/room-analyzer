@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Venue } from '../../acoustics/types';
 import { measuredFindings, type Measurements } from '../../advice/measured';
 import { canMeasure } from '../../audio/microphone';
+import { LEVELS_DBFS } from '../../measure/types';
 import type { Units } from '../units';
 import { Findings } from './Findings';
 import { LiveAnalyzer } from './LiveAnalyzer';
@@ -62,7 +63,7 @@ export function MeasureView({ venue, units, measurements, onChange, onSample }: 
       {measurements.seats.length > 0 && (
         <section className="panel" aria-labelledby="graphs-title">
           <h2 id="graphs-title">Graphs</h2>
-          <SeatGraphs seats={measurements.seats} findings={findings} quiet={isRunning || m.checking} />
+          <SeatGraphs seats={measurements.seats} findings={findings} quiet={isRunning || m.checking} levelDb={LEVELS_DBFS[m.level]} />
         </section>
       )}
       {able && (

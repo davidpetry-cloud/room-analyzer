@@ -147,8 +147,10 @@ function readMeasurements(value: unknown): Measurements {
         ...label(s),
         output: known(s.output, OUTPUTS, part),
         calibrated: flag(s.calibrated),
+        processed: flag(s.processed),
         signalToNoiseDb: number(s.signalToNoiseDb, [0, 1000], part),
         levelDb: curve(s.levelDb, GRID.length, level),
+        clearDb: curve(s.clearDb, GRID.length, level),
         phaseDeg: curve(s.phaseDeg, GRID.length, (v) => (v === null ? null : number(v, [-180, 180], part))),
         impulse: curve(s.impulse, IMPULSE_POINTS, (v) => number(v, [-1, 1], part)),
         waterfall: {

@@ -65,7 +65,7 @@ Then open the address it prints.
 
 ## Your privacy
 
-Rooms and results are saved only in your browser, and in files you choose to export. The microphone is on only while you use it, and recordings are never saved. The built app has no tracking, and the browser blocks it from sending anything anywhere. See [SECURITY.md](SECURITY.md).
+Rooms and results are saved only in your browser, and in files you choose to export. The microphone turns on only when you press the button, and turns off when you press **Turn off** or leave the Measure page. Recordings are never saved. The built app has no tracking, and the browser blocks it from sending anything anywhere. See [SECURITY.md](SECURITY.md).
 
 ## Accessibility
 

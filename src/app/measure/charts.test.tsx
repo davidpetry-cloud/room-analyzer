@@ -14,7 +14,7 @@ afterEach(cleanup);
 const FS = 48000;
 const empty = { 125: null, 250: null, 500: null, 1000: null, 2000: null, 4000: null };
 const seat = (id: string, name: string, patch: Partial<SeatResult> = {}): SeatResult => ({
-  id, name, source: 'measured', output: 'both', calibrated: true, signalToNoiseDb: 40,
+  id, name, source: 'measured', output: 'both', calibrated: true, processed: false, clearDb: Array(240).fill(60), signalToNoiseDb: 40,
   levelDb: GRID.map(() => -20), phaseDeg: GRID.map(() => 10),
   impulse: Array.from({ length: 400 }, (_, i) => (i === 10 ? 1 : i === 40 ? -0.5 : 0)),
   waterfall: { stepMs: 50, hz: WATERFALL_HZ, db: Array.from({ length: 16 }, (_, k) => Array(60).fill(-3 * k)) },
@@ -26,7 +26,7 @@ const boomy = seat('boom', 'Boomy corner', { levelDb: levels(impulse, FS), water
 
 const figure = (name: string) => within(screen.getByRole('group', { name }));
 const pitchIn = (text: string) => Number(/([\d.]+) Hz/.exec(text)![1]);
-const show = (seats: SeatResult[], quiet = false) => render(<SeatGraphs seats={seats} findings={[]} quiet={quiet} />);
+const show = (seats: SeatResult[], quiet = false) => render(<SeatGraphs seats={seats} findings={[]} quiet={quiet} levelDb={-40} />);
 
 it.each(['Frequency response', 'Phase', 'Reflections', 'Fading sound'])('gives %s a summary, a name and a table', (name) => {
   show([boomy]);
@@ -70,7 +70,7 @@ it('averages the seats, and follows when one is removed', () => {
   const summary = () => figure('Frequency response').getByTestId('summary').textContent!;
   expect(summary()).toContain('Across 3 seats');
   expect(pitchIn(summary())).toBeCloseTo(GRID[100], -1);
-  rerender(<SeatGraphs seats={[peak('A', 30)]} findings={[]} quiet={false} />);
+  rerender(<SeatGraphs seats={[peak('A', 30)]} findings={[]} quiet={false} levelDb={-40} />);
   expect(summary()).toContain('At A');
   expect(pitchIn(summary())).toBeCloseTo(GRID[30], 0);
 });
@@ -80,7 +80,7 @@ it('shows the seat you pick', async () => {
   const { rerender } = show([seat('a', 'Bar'), seat('b', 'Door')]);
   await user.selectOptions(screen.getByRole('combobox', { name: 'Seat to show' }), 'Door');
   expect(figure('Phase').getByTestId('summary').textContent).toContain('Door');
-  rerender(<SeatGraphs seats={[seat('a', 'Bar')]} findings={[]} quiet={false} />);
+  rerender(<SeatGraphs seats={[seat('a', 'Bar')]} findings={[]} quiet={false} levelDb={-40} />);
   expect(figure('Phase').getByTestId('summary').textContent).toContain('Bar');
 });
 
@@ -94,7 +94,7 @@ it('never averages seats measured with different speakers', async () => {
 });
 
 it('marks each suggested cut', () => {
-  render(<SeatGraphs seats={[seat('a', 'Bar')]} quiet={false} findings={[{
+  render(<SeatGraphs seats={[seat('a', 'Bar')]} quiet={false} levelDb={-40} findings={[{
     id: 'eq', verdict: 'EQ', label: 'Measured', title: '', why: '', action: '', limits: '', safety: [], output: 'both', eq: { hz: 120, gainDb: -6, q: 5 },
   }]} />);
   expect(figure('Frequency response').getByText('Cut 120 Hz')).toBeTruthy();
@@ -106,7 +106,7 @@ it('can be listened to, but not during a sweep', async () => {
   await user.click(screen.getByRole('button', { name: 'Listen to this graph' }));
   expect(playCurve).toHaveBeenCalledOnce();
   const stop = vi.mocked(playCurve).mock.results[0].value;
-  rerender(<SeatGraphs seats={[boomy]} findings={[]} quiet />);
+  rerender(<SeatGraphs seats={[boomy]} findings={[]} quiet levelDb={-40} />);
   expect(stop).toHaveBeenCalled();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: /Listen to this graph|Stop/ }).disabled).toBe(true);
 });

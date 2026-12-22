@@ -4,10 +4,11 @@ import type { Venue } from '../acoustics/types';
 import { lowResponse } from '../acoustics/response';
 import { analyze, audienceCenter, bassSource, fitToRoom, followProblem, type Problem } from '../advice/problems';
 import { demoVenue } from '../data/demoVenue';
-import { NO_MEASUREMENTS } from '../advice/measured';
+import { NO_MEASUREMENTS, type Measurements } from '../advice/measured';
 import { emptyVenue } from '../data/emptyVenue';
 import { FixPanel } from './FixPanel';
 import { MeasureView } from './measure/MeasureView';
+import { MAX_SEATS } from './limits';
 import { ProblemList } from './ProblemList';
 import { ResponseGraph } from './ResponseGraph';
 import { RoomForm } from './RoomForm';
@@ -20,6 +21,9 @@ const viewFromLink = (): View => (location.hash === '#measure' ? 'measure' : 'pr
 const focusView = () => document.querySelector<HTMLElement>('main h2')?.focus();
 
 type Notice = { kind: 'info' | 'error'; text: string; undo?: Project; undoLabel?: string };
+
+const results = (m: Measurements) => [...m.seats, ...m.pairs];
+const isSample = (m: Measurements) => results(m).some((r) => r.source === 'simulated');
 
 const roomName = (venue: Venue) => venue.name.trim() || 'the previous room';
 
@@ -81,8 +85,32 @@ export function App() {
     return () => clearTimeout(timer);
   }, [project, units]);
 
+  /** The person's own results while the sample is showing. Null when it isn't. */
+  const underSample = useRef<Measurements | null>(null);
+  const change = (edit: (m: Measurements) => Measurements) => {
+    const own = underSample.current;
+    setProject((p) => {
+      const next = edit(p.measurements);
+      if (!own || isSample(next) || !results(next).length) return { ...p, measurements: next };
+      // The first real result replaces the sample, so it joins the results the sample was covering.
+      const joined = edit(own);
+      const fits = joined.seats.length <= MAX_SEATS && joined.pairs.length <= MAX_SEATS;
+      return { ...p, measurements: fits ? joined : next };
+    });
+  };
+  /** Once the person's own results are back, the way back to them would only undo newer work. */
+  useEffect(() => {
+    const own = underSample.current;
+    if (!own || isSample(project.measurements)) return;
+    const here = new Set(results(project.measurements).map((r) => r.id));
+    if (!results(own).every((r) => here.has(r.id))) return;
+    underSample.current = null;
+    setNotice((n) => (n?.undoLabel ? null : n));
+  }, [project.measurements]);
+
   /** Swaps in a whole room and always keeps the way back to the one it replaces. */
   const replace = (next: Project, text: string, undo = project, undoLabel?: string) => {
+    underSample.current = null;
     setProject(next);
     setRevision((r) => r + 1);
     setNotice({ kind: 'info', text, undo, ...(undoLabel ? { undoLabel } : {}) });
@@ -150,7 +178,9 @@ export function App() {
           <button type="button" className="quiet" onClick={() => { focusView(); setNotice(null); }}>Dismiss</button>
         </div>
       )}
-      {!canSave && <p className="notice error">Autosave is off in this browser. Export your project to keep it.</p>}
+      <div aria-live="assertive">
+        {!canSave && <p className="notice error">Your latest changes aren’t saved in this browser. Export your project to keep them.</p>}
+      </div>
 
       {view === 'measure' ? (
         <MeasureView
@@ -158,11 +188,14 @@ export function App() {
           venue={venue}
           units={units}
           measurements={project.measurements}
-          onChange={(change) => setProject((p) => ({ ...p, measurements: change(p.measurements) }))}
+          onChange={change}
           onSample={(measurements) => {
-            const own = [...project.measurements.seats, ...project.measurements.pairs].some((m) => m.source === 'measured');
-            const [back, label] = own ? [project, 'Go back to your measurements'] : [{ venue, measurements: NO_MEASUREMENTS }, 'Remove sample measurements'];
+            // Loading the sample twice must not lose what the first one covered.
+            const covered = underSample.current ?? project.measurements;
+            const own = results(covered).some((r) => r.source === 'measured');
+            const [back, label] = own ? [{ venue, measurements: covered }, 'Go back to your measurements'] : [{ venue, measurements: NO_MEASUREMENTS }, 'Remove sample measurements'];
             flushSync(() => replace({ venue, measurements }, 'Loaded sample measurements.', back, label));
+            underSample.current = own ? covered : NO_MEASUREMENTS;
             focusView();
           }}
         />

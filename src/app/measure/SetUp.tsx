@@ -20,7 +20,7 @@ export function SetUp({ m }: { m: Measuring }) {
   const calibrationInput = useRef<HTMLInputElement>(null);
   const micHeading = useRef<HTMLHeadingElement>(null);
   const busy = m.running !== null;
-  const { mic, level } = m;
+  const { shownMic: mic, switchingTo, level } = m;
   const unknown = mic ? named(mic, 'unknown') : [];
 
   const setLevel = (next: number) => {
@@ -36,10 +36,10 @@ export function SetUp({ m }: { m: Measuring }) {
         <h3 ref={micHeading} tabIndex={-1}>Microphone</h3>
         {mic ? (
           <>
-            <p className="mic-on">Microphone is on</p>
+            {switchingTo === null ? <p className="mic-on">Microphone is on</p> : <p>Switching microphone</p>}
             {m.microphones.length > 1 ? (
               <fieldset className="plain" disabled={busy}>
-                <SelectField label="Microphone" value={mic.id} onChange={(id) => void m.turnOn(id)}>
+                <SelectField label="Microphone" value={switchingTo ?? mic.id} onChange={(id) => void m.turnOn(id).then((ok) => ok || micHeading.current?.focus())}>
                   {!m.microphones.some((d) => d.id === mic.id) && <option value={mic.id}>{mic.label}</option>}
                   {m.microphones.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
                 </SelectField>

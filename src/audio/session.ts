@@ -3,7 +3,7 @@ import { CHIRP, type Recording, type Side } from '../measure/types';
 import { collector } from './collector';
 import type { Microphone } from './microphone';
 
-export type RunError = 'stopped' | 'unplugged' | 'sampleRate' | 'mono' | 'lost';
+export type RunError = 'stopped' | 'unplugged' | 'sampleRate' | 'lowRate' | 'mono' | 'lost';
 export type RunResult = { ok: true; recording: Recording; timeline: Timeline } | { ok: false; reason: RunError };
 export type Run = { result: Promise<RunResult>; stop(): void };
 
@@ -12,6 +12,8 @@ const START_S = 0.3;
 const LATENCY_S = 1;
 const FADE_S = 0.03;
 const STALLED_S = 5;
+/** Slower than this, the top of the sweep would fold back into lower pitches. */
+const LEAST_RATE_HZ = 44100;
 
 /**
  * Plays a timeline while recording the microphone. The recording starts when playback does and stays in memory only.
@@ -52,6 +54,7 @@ export function playAndRecord(
 
   const run = async () => {
     if (track.readyState === 'ended') return unplugged();
+    if (context.sampleRate < LEAST_RATE_HZ) return finish({ ok: false, reason: 'lowRate' });
     if (stereo && context.destination.maxChannelCount < 2) return finish({ ok: false, reason: 'mono' });
     track.addEventListener('ended', unplugged);
     await context.audioWorklet.addModule(`${import.meta.env.BASE_URL}recorder.js`);

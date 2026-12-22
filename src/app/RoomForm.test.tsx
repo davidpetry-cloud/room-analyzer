@@ -82,7 +82,7 @@ it('says so when the browser won’t save', () => {
     throw new Error('blocked');
   });
   render(<App />);
-  expect(screen.getByText('Autosave is off in this browser. Export your project to keep it.')).toBeTruthy();
+  expect(screen.getByText('Your latest changes aren’t saved in this browser. Export your project to keep them.')).toBeTruthy();
   blocked.mockRestore();
 });
 

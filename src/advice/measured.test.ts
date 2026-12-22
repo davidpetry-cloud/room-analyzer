@@ -18,8 +18,8 @@ const decay = (seconds: number | null) => {
 const flat: number[] = GRID.map(() => 0);
 let nextId = 0;
 const seat = (patch: Partial<SeatResult> = {}): SeatResult => ({
-  id: `s${nextId++}`, name: `Seat ${nextId}`, source: 'measured', output: 'both', calibrated: true, signalToNoiseDb: 40,
-  levelDb: flat, phaseDeg: flat, impulse: Array(400).fill(0), decay: decay(1),
+  id: `s${nextId++}`, name: `Seat ${nextId}`, source: 'measured', output: 'both', calibrated: true, processed: false, signalToNoiseDb: 40,
+  levelDb: flat, clearDb: GRID.map(() => 60), phaseDeg: flat, impulse: Array(400).fill(0), decay: decay(1),
   waterfall: { stepMs: 50, hz: Array.from({ length: 60 }, (_, i) => 20 * 2 ** (i / 6)), db: Array.from({ length: 16 }, (_, k) => Array(60).fill(-3 * k)) },
   ...patch,
 });
@@ -156,6 +156,19 @@ describe('delay advice', () => {
     expect(findings).toEqual([]);
     expect(notes).toContain('The left and right speakers already arrive together.');
   });
+  it('leaves small differences alone, because moving your head makes them', () => {
+    const { findings, notes } = find([], [pair(0.6)]);
+    expect(findings).toEqual([]);
+    expect(notes).toContain('The left and right speakers already arrive together.');
+  });
+  it('does not suggest a delay that makes the worst seat worse', () => {
+    const { findings, notes } = find([], [pair(6, 'House left'), pair(5, 'Bar'), pair(-5, 'House right')]);
+    expect(findings).toEqual([]);
+    expect(notes).toEqual(['Which speaker arrives first depends on the seat, so one delay would only move the problem. Leave the delay as it is.']);
+  });
+  it('says one position is only worth acting on from the center line', () => {
+    expect(find([], [pair(5, 'Bar')]).findings[0].limits).toMatch(/center line/);
+  });
   it('questions a very large offset', () => {
     const { findings, notes } = find([], [pair(60)]);
     expect(findings).toEqual([]);
@@ -174,6 +187,9 @@ describe('delay advice', () => {
   });
 });
 
+it('warns about seats where the computer changed the sound', () => {
+  expect(find([seat({ processed: true, name: 'Bar' })]).notes.join(' ')).toMatch(/changing the microphone’s sound at Bar, so don’t rely on those results/);
+});
 it('labels sample data Simulated', () => {
   expect(find([], [{ ...pair(9.9), source: 'simulated' }]).findings[0].label).toBe('Simulated');
 });

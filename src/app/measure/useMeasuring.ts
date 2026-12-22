@@ -29,6 +29,9 @@ const realOnly = (m: Measurements): Measurements => ({
 
 export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: Measurements) => void) {
   const [mic, setMic] = useState<Microphone | null>(null);
+  /** The microphone being opened in place of the current one. */
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+  const request = useRef(0);
   const [microphones, setMicrophones] = useState<{ id: string; label: string }[]>([]);
   const [level, setLevel] = useState(0);
   const [calibration, setCalibration] = useState<Calibration | null>(null);
@@ -55,20 +58,34 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
   const fail = (text: string) => setMessage({ kind: 'error', text });
 
   const turnOff = () => {
+    request.current++;
     open.current?.stop();
     open.current = null;
     setMic(null);
+    setSwitchingTo(null);
   };
-  const turnOn = async (id?: string) => {
-    turnOff();
-    setMessage(null);
-    const result = await openMicrophone(id);
-    if (!result.ok) return alive.current ? fail(MESSAGES[result.reason]) : undefined;
-    // Permission can be given after the person has moved on. Never leave a microphone on that nobody can see.
-    if (!alive.current) return result.mic.stop();
+  /** Returns false when this microphone couldn't be opened. */
+  const turnOn = async (id?: string): Promise<boolean> => {
     open.current?.stop();
+    open.current = null;
+    // The old one stays listed while the new one opens, so the list keeps its place and focus.
+    setSwitchingTo(id ?? null);
+    setMessage(null);
+    const asked = ++request.current;
+    const result = await openMicrophone(id);
+    // Permission can be given after the person has moved on. Never leave a microphone on that nobody can see.
+    if (!alive.current || asked !== request.current) {
+      if (result.ok) result.mic.stop();
+      return true;
+    }
+    if (!result.ok) {
+      turnOff();
+      fail(MESSAGES[result.reason]);
+      return false;
+    }
     open.current = result.mic;
     setMic(result.mic);
+    setSwitchingTo(null);
     result.mic.stream.getAudioTracks()[0].addEventListener('ended', () => {
       if (open.current !== result.mic) return;
       open.current = null;
@@ -77,6 +94,7 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
     });
     const list = await listMicrophones().catch(() => []);
     if (alive.current) setMicrophones(list);
+    return true;
   };
 
   const loadCalibration = async (file: File) => {
@@ -96,7 +114,7 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
     save: (result: T) => void,
     done: string,
   ): Promise<boolean> {
-    if (!mic || cancel.current) return false;
+    if (!mic || switchingTo !== null || cancel.current) return false;
     let canceled = false;
     setMessage(null);
     setRunning({ what, share: 0, working: false });
@@ -135,7 +153,7 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
       (sampleRate) => seatTimeline(sampleRate, seat.output, LEVELS_DBFS[level], tailS),
       false,
       ({ recording, timeline }) =>
-        analyzeSeatInWorker(recording, timeline, { ...seat, source: 'measured', ...(calibration ? { calibration } : {}) }),
+        analyzeSeatInWorker(recording, timeline, { ...seat, source: 'measured', processed: Object.values(mic!.processing).includes('on'), ...(calibration ? { calibration } : {}) }),
       ({ seat: result }) => onChange((m) => ({ ...realOnly(m), seats: put(realOnly(m).seats, result) })),
       `${seat.name} is measured.`,
     );
@@ -180,7 +198,9 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
 
   return {
     checking, playSide, loadSample, clearMessage: () => setMessage(null),
-    mic, microphones, level, calibration, running, message,
+    /** Null while switching, because nothing can be recorded then. */
+    mic: switchingTo === null ? mic : null,
+    shownMic: mic, switchingTo, microphones, level, calibration, running, message,
     setLevel, turnOn, turnOff, loadCalibration, clearCalibration: () => setCalibration(null), measureSeat, measurePair,
     stop: () => cancel.current?.(),
   };

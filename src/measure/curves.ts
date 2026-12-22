@@ -13,7 +13,7 @@ export function median(values: readonly number[]): number {
 }
 
 /** Average power around each pitch, in dB. */
-function bandLevels(x: Float64Array, sampleRate: number, pitches: readonly number[], perOctave: number): number[] {
+export function bandLevels(x: Float64Array, sampleRate: number, pitches: readonly number[], perOctave: number): number[] {
   const size = powerOfTwo(Math.max(x.length, sampleRate / FINEST_HZ));
   const re = new Float64Array(size);
   const im = new Float64Array(size);
@@ -85,6 +85,7 @@ export function waterfall(impulse: Float64Array, arrival: number, sampleRate: nu
 
 /** Slices in the first 300 ms, where the fall is clearest. */
 const RING_SLICES = 6;
+export const RING_WINDOW_S = (RING_SLICES * STEP_MS) / 1000;
 
 /** Seconds each waterfall pitch would take to fall 60 dB, going by how far it fell at first. */
 export function ringTimes({ db, stepMs }: Waterfall): number[] {
