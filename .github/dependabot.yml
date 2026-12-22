@@ -7,6 +7,10 @@ updates:
     # Waiting a week avoids most releases that turn out to be broken or malicious.
     cooldown:
       default-days: 7
+    ignore:
+      # These describe Node itself, so they should match the version the project runs on, Node 22.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       # Playwright's packages only work together at the same version.
       playwright:
