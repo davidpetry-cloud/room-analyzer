@@ -42,6 +42,8 @@ export function formulas(input: Venue, units: Units): FormulaSection[] {
   const length = (m: number) => (units === 'ft' ? `${formatLength(m, 'ft')} (${short(m)} m)` : `${short(m)} m`);
   const c = speedOfSound(temperatureC);
   const speed = fixed(c);
+  const celsius = short(temperatureC, 1);
+  const fahrenheit = short(temperatureC * 1.8 + 32, 1);
   const volume = volumeM3(room);
   const ear = audienceCenter(venue);
   const decay = decayTimes(venue);
@@ -72,9 +74,18 @@ export function formulas(input: Venue, units: Units): FormulaSection[] {
           id: 'speed',
           name: 'Speed of sound in air',
           plain: 'Sound travels a little faster in warm air. Pitches and delays both depend on it.',
-          formula: 'speed = 331.3 × √(1 + temperature in °C / 273.15)',
-          words: 'Speed, in meters per second, is 331.3 times the square root of, one plus the temperature in degrees Celsius divided by 273.15.',
-          example: `At ${units === 'ft' ? `${short(temperatureC * 1.8 + 32, 1)} °F (${short(temperatureC, 1)} °C)` : `${short(temperatureC, 1)} °C`}: 331.3 × √(1 + ${short(temperatureC, 1)} / 273.15) = ${speed} m/s${units === 'ft' ? `, or ${fixed(c / 0.3048, 0)} ft/s` : ''}.`,
+          // 273.15 kelvins are 491.67 Fahrenheit-sized steps, so both versions give exactly the same speed.
+          ...(units === 'ft'
+            ? {
+                formula: 'speed = 331.3 × √(1 + (temperature in °F − 32) / 491.67)',
+                words: 'Speed, in meters per second, is 331.3 times the square root of, one plus the temperature in degrees Fahrenheit minus 32, divided by 491.67.',
+                example: `At ${fahrenheit} °F (${celsius} °C): 331.3 × √(1 + (${fahrenheit} − 32) / 491.67) = ${speed} m/s, or ${fixed(c / 0.3048, 0)} ft/s.`,
+              }
+            : {
+                formula: 'speed = 331.3 × √(1 + temperature in °C / 273.15)',
+                words: 'Speed, in meters per second, is 331.3 times the square root of, one plus the temperature in degrees Celsius divided by 273.15.',
+                example: `At ${celsius} °C: 331.3 × √(1 + ${celsius} / 273.15) = ${speed} m/s.`,
+              }),
           source: { text: 'Omni Calculator, Speed of sound', url: 'https://omnicalculator.com/physics/speed-of-sound' },
         },
       ],
@@ -271,7 +282,7 @@ export function formulas(input: Venue, units: Units): FormulaSection[] {
 
 /** The same content as a document, worked with the sample room. */
 export function formulaDocument(): string {
-  const parts = formulas(demoVenue, 'm').flatMap((s) => [
+  const parts = formulas(demoVenue, 'ft').flatMap((s) => [
     `## ${s.title}`,
     ...s.formulas.flatMap((f) => [
       `### ${f.name}`,
@@ -283,7 +294,7 @@ export function formulaDocument(): string {
   ]);
   return `${[
     '# The math behind Room Analyzer',
-    'These are the formulas the app uses, with distances in meters. The examples use its sample club: 15 × 10 × 4 m, at 20 °C. Open **The math** at the bottom of the app to see them worked with your own room.',
+    'These are the formulas the app uses, with distances in meters. The examples use its sample club: 49.2 × 32.8 × 13.1 ft (15 × 10 × 4 m), at 68 °F (20 °C). Open **The math** at the bottom of the app to see them worked with your own room.',
     'This file is made from `src/advice/formulas.ts`, and a test keeps the two the same.',
     '**Limits:** the standing wave formulas assume a box-shaped room with hard walls. Curved, sloped or L-shaped rooms get rough guidance only.',
     ...parts,

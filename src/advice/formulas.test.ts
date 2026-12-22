@@ -60,3 +60,13 @@ describe('formulas', () => {
     await expect(formulaDocument()).toMatchFileSnapshot('../../docs/FORMULAS.md');
   });
 });
+
+it('shows the temperature in the units you chose', () => {
+  const speed = (units: 'ft' | 'm') => formulas(demoVenue, units).flatMap((s) => s.formulas).find((f) => f.id === 'speed')!;
+  expect(speed('ft').formula).toBe('speed = 331.3 × √(1 + (temperature in °F − 32) / 491.67)');
+  expect(speed('ft').words).toContain('degrees Fahrenheit');
+  expect(speed('ft').example).toBe('At 68 °F (20 °C): 331.3 × √(1 + (68 − 32) / 491.67) = 343.2 m/s, or 1126 ft/s.');
+  expect(speed('m').formula).toBe('speed = 331.3 × √(1 + temperature in °C / 273.15)');
+  expect(speed('m').example).toBe('At 20 °C: 331.3 × √(1 + 20 / 273.15) = 343.2 m/s.');
+  expect(formulaDocument()).toContain('(temperature in °F − 32) / 491.67');
+});
