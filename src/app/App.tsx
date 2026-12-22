@@ -1,8 +1,11 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Venue } from '../acoustics/types';
 import { analyze } from '../advice/problems';
 import { demoVenue } from '../data/demoVenue';
 import { emptyVenue } from '../data/emptyVenue';
+import { FixPanel } from './FixPanel';
+import { ProblemList } from './ProblemList';
 import { RoomForm } from './RoomForm';
 import { autosave, exportProject, importProject, loadAutosave } from './storage';
 import { defaultUnits, type Units } from './units';
@@ -30,6 +33,27 @@ export function App() {
   const settled = useDeferredValue(venue);
   const analysis = useMemo(() => analyze(settled), [settled]);
   const count = analysis.problems.length;
+  const countText = count === 1 ? '1 likely problem' : `${count} likely problems`;
+
+  const [selectedId, setSelectedId] = useState<string>();
+  const selected = analysis.problems.find((p) => p.id === selectedId) ?? analysis.problems[0];
+  const fixHeading = useRef<HTMLHeadingElement>(null);
+  const select = (id: string) => {
+    flushSync(() => setSelectedId(id));
+    fixHeading.current?.focus();
+  };
+
+  /** Screen readers hear the new count once typing pauses. */
+  const [announcement, setAnnouncement] = useState('');
+  const announced = useRef(countText);
+  useEffect(() => {
+    if (announced.current === countText) return;
+    const timer = setTimeout(() => {
+      announced.current = countText;
+      setAnnouncement(countText);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [countText]);
 
   useEffect(() => {
     const timer = setTimeout(() => setCanSave(autosave(venue, units)), 500);
@@ -91,9 +115,16 @@ export function App() {
           <RoomForm key={revision} venue={venue} units={units} onChange={setVenue} />
         </section>
         <section className="problems" aria-labelledby="problems-title">
-          <h2 id="problems-title">{count === 1 ? '1 likely problem' : `${count} likely problems`}</h2>
+          <h2 id="problems-title">{countText}</h2>
+          <ProblemList analysis={analysis} selectedId={selected?.id} onSelect={select} />
         </section>
+        {selected && (
+          <section className="fix-panel" aria-labelledby="fix-title">
+            <FixPanel problem={selected} venue={settled} analysis={analysis} units={units} headingRef={fixHeading} />
+          </section>
+        )}
       </main>
+      <p className="sr-only" aria-live="polite" data-testid="live">{announcement}</p>
     </>
   );
 }
