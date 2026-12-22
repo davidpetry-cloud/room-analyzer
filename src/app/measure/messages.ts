@@ -11,7 +11,7 @@ export const MESSAGES: Record<MicError | RunError | FailureReason, string> = {
   sampleRate: 'This browser can’t use this microphone with these speakers. Set both to 48 kHz in your computer’s sound settings.',
   lowRate: 'Your computer is playing at phone-call quality, so high pitches can’t be measured. Disconnect any Bluetooth headset, or set your speakers to 48 kHz in your computer’s sound settings.',
   mono: 'This computer is playing one channel, so left and right can’t be compared. Connect a stereo output, then try again.',
-  lost: 'Some of the sound was lost, so this measurement wasn’t saved. Close other busy apps, then repeat.',
+  lost: 'Some of the sound was lost, so this measurement wasn’t saved. Close other busy apps, then repeat. If it keeps happening, turn off noise suppression.',
   stopped: 'Stopped. Nothing was saved.',
   silent: 'The microphone went silent. Check that it isn’t muted, that the right one is chosen, and that no noise gate or noise suppression is on.',
   clipped: 'Too loud for the microphone. Lower the level or the microphone gain, then repeat.',

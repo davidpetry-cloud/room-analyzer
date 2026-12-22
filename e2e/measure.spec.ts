@@ -14,16 +14,33 @@ async function start(page: Page) {
   await expect(page.getByText('Microphone is on')).toBeVisible();
 }
 
+/** What the app says when a stutter drops some sound, or shifts it in time. Both ask for a repeat. */
+const STUTTERED = /^(Some of the sound was lost|The timing between your microphone and speakers was unstable)/;
+/**
+ * Waits for a result. These tests play sound in real time, so a busy computer can stutter. The app then refuses
+ * the recording, so this repeats, as a person would, up to twice. Any other message is a failure.
+ */
+async function finish(page: Page, begin: () => Promise<void>, done: string) {
+  const dock = page.locator('.dock');
+  for (let tries = 1; ; tries++) {
+    await begin();
+    await expect(dock.getByRole('button', { name: 'Stop' })).toBeFocused();
+    await expect(dock.getByRole('button', { name: 'Dismiss' })).toBeVisible({ timeout: 40_000 });
+    const said = await dock.locator('p').allTextContents();
+    if (tries < 3 && said.some((text) => STUTTERED.test(text))) continue;
+    expect(said.join('')).toBe(done);
+    return;
+  }
+}
+
 test.describe('measuring a simulated room', () => {
-  test.describe.configure({ timeout: 60_000 });
+  test.describe.configure({ timeout: 100_000 });
 
   test('finds a 42.9 Hz boom', async ({ page }) => {
     const mode = { hz: 42.9, gainDb: 12, decayS: 1.5 };
     await simulateRoom(page, { delayMs: 10, mode }, { delayMs: 10, mode });
     await start(page);
-    await page.getByRole('button', { name: 'Measure this seat' }).click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeFocused();
-    await expect(page.getByRole('status')).toHaveText('Seat 1 is measured.', { timeout: 40_000 });
+    await finish(page, () => page.getByRole('button', { name: 'Measure this seat' }).click(), 'Seat 1 is measured.');
     await expect.poll(async () => (await saved(page)).seats.length).toBe(1);
     const { levelDb } = (await saved(page)).seats[0];
     const loudest = 20 * 2 ** (levelDb.indexOf(Math.max(...levelDb)) / 24);
@@ -33,8 +50,8 @@ test.describe('measuring a simulated room', () => {
   test('finds a 9.9 ms difference between speakers', async ({ page }) => {
     await simulateRoom(page, { delayMs: 10 }, { delayMs: 19.9 });
     await start(page);
-    await page.getByRole('button', { name: 'Compare timing' }).click();
-    await expect(page.getByRole('heading', { name: /The left speaker arrives 9\.\d ms early|The left speaker arrives 10 ms early/ })).toBeVisible({ timeout: 45_000 });
+    await finish(page, () => page.getByRole('button', { name: 'Compare timing' }).click(), 'Timing at Position 1 is measured.');
+    await expect(page.getByRole('heading', { name: /The left speaker arrives 9\.\d ms early|The left speaker arrives 10 ms early/ })).toBeVisible();
     await expect.poll(async () => (await saved(page)).pairs.length).toBe(1);
     expect(Math.abs((await saved(page)).pairs[0].timing.offsetMs - 9.9)).toBeLessThan(0.1);
   });
@@ -81,9 +98,8 @@ test.describe('measuring a simulated room', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('Microphone is on')).toBeVisible();
     await tabTo('Measure this seat');
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeFocused();
-    await expect(page.getByRole('status')).toHaveText('Seat 1 is measured.', { timeout: 40_000 });
+    // After a stutter, focus is back on the button, so Enter repeats.
+    await finish(page, () => page.keyboard.press('Enter'), 'Seat 1 is measured.');
     await expect(page.getByRole('button', { name: 'Measure this seat' })).toBeFocused();
 
     const download = page.waitForEvent('download');

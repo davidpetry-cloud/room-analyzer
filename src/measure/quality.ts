@@ -1,7 +1,7 @@
 import type { Timeline } from './signals';
 import { SWEEP, type Recording } from './types';
 
-export type QualityIssue = 'silent' | 'clipped' | 'noisy' | 'oneSide' | 'unheard';
+export type QualityIssue = 'silent' | 'clipped' | 'noisy' | 'oneSide' | 'unheard' | 'lost';
 
 const CLIP_LEVEL = 0.99;
 const CLIP_RUN = 3;
@@ -24,17 +24,20 @@ function clips(x: Float32Array): boolean {
 }
 
 /** Exact silence this long never comes from an open microphone. */
-const MUTED_S = 0.1;
+const GAP_S = 0.02;
 /** Sound can take this long to get through the computer, so silence before it proves nothing. */
 const LATENCY_S = 1;
 
-function goesSilent(x: Float32Array, longest: number): boolean {
+/** A gap that ends is a stutter in the computer. One that lasts is a muted microphone. */
+function findGap(x: Float32Array, least: number): 'lost' | 'silent' | null {
   let run = 0;
+  let stuttered = false;
   for (const v of x) {
+    if (v !== 0 && run >= least) stuttered = true;
     run = v === 0 ? run + 1 : 0;
-    if (run >= longest) return true;
   }
-  return false;
+  if (run >= least) return 'silent';
+  return stuttered ? 'lost' : null;
 }
 
 /** Checks each sweep against the silence before the first sound. */
@@ -52,8 +55,9 @@ export function checkQuality(
   const heard = above.filter((db) => db >= LEAST_SIGNAL_DB).length;
   if (heard === 0) return { ok: false, reason: 'noisy' };
   if (heard < above.length) return { ok: false, reason: 'oneSide' };
-  const muted = sweeps.some((mark) =>
-    goesSilent(samples.subarray(marks[mark] + Math.round(LATENCY_S * sampleRate), marks[mark] + length), MUTED_S * sampleRate));
-  if (muted) return { ok: false, reason: 'silent' };
+  for (const mark of sweeps) {
+    const gap = findGap(samples.subarray(marks[mark] + Math.round(LATENCY_S * sampleRate), marks[mark] + length), GAP_S * sampleRate);
+    if (gap) return { ok: false, reason: gap };
+  }
   return { ok: true, signalToNoiseDb: Math.min(...above) };
 }
