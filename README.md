@@ -2,6 +2,10 @@
 
 **Find out why a room booms before you load in the PA.**
 
+### [Open Room Analyzer](https://davidpetry-cloud.github.io/room-analyzer/)
+
+It's free and runs in your browser, with nothing to install.
+
 Describe a venue, and Room Analyzer predicts the sound problems it is likely to have. Then measure the real room with a microphone. For each problem it explains what to do: placement, materials, angles, delay, EQ, or nothing at all. You don't need an account, and you can predict without a microphone.
 
 <picture>
@@ -28,6 +32,11 @@ You need a laptop or desktop, a microphone, and speakers connected to it. A meas
 3. Press **Compare timing** to see which speaker arrives first.
 4. Read **What to fix**. Each item is marked Treatment, Delay, EQ or Leave alone.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/what-to-fix-dark.png">
+  <img alt="Sample results, marked as simulated. Three things to fix, in order: 42 hertz keeps ringing, so fit tuned bass traps; the left speaker arrives 9.9 milliseconds early, so delay it; and a boom at 42 hertz, so cut 9.5 decibels." src="docs/images/what-to-fix-light.png">
+</picture>
+
 You also get graphs of frequency response, fading sound (a waterfall plot), decay time, reflections and phase. Every graph has a summary in words and a table. No microphone? Press **Load sample measurements**.
 
 | Browser | Measuring |
@@ -37,7 +46,7 @@ You also get graphs of frequency response, fading sound (a waterfall plot), deca
 | Safari on a Mac | Not tested yet. It can't confirm that noise suppression and automatic gain are off, so the app warns you. |
 | Phones and tablets | Can't measure. Predict and saved results still work. |
 
-## Run it
+## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22.12 or later.
 
@@ -65,7 +74,7 @@ Then open the address it prints.
 
 ## Your privacy
 
-Rooms and results are saved only in your browser, and in files you choose to export. The microphone turns on only when you press the button, and turns off when you press **Turn off** or leave the Measure page. Recordings are never saved. The built app has no tracking, and the browser blocks it from sending anything anywhere. See [SECURITY.md](SECURITY.md).
+Rooms and results are saved only in your browser, and in files you choose to export. The microphone turns on only when you press the button, and turns off when you press **Turn off** or leave the Measure page. Recordings are never saved. The built app has no tracking, and the browser blocks it from sending anything anywhere. If you open the app on GitHub Pages, GitHub [logs visitors' IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection) for security. See [SECURITY.md](SECURITY.md).
 
 ## Accessibility
 
@@ -85,6 +94,14 @@ With [Claude Code](https://code.claude.com/docs), open this folder and try:
 - `/add-material` to add a wall or absorber material with sourced data
 
 `CLAUDE.md` holds the project's rules. `.claude/settings.json` only tightens permissions: it keeps Claude away from secret files and makes it ask before pushing, installing or publishing.
+
+## Update the live app
+
+Merging a change doesn't publish it. To update the live app, the owner opens **Actions > Publish** and presses **Run workflow** on the `main` branch. It runs the unit and browser checks first, and publishes only if they pass.
+
+To publish your own copy, set **Settings > Pages > Source** to **GitHub Actions** first. On GitHub's free plan, the repository must be public.
+
+To take the app offline, open **Settings > Pages** and choose **Unpublish site** from the menu beside the address.
 
 ## What's next
 

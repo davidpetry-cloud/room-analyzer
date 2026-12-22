@@ -29,6 +29,8 @@ const privacy: Plugin = {
 };
 
 export default defineConfig({
+  // Relative addresses, so the built app works from any folder. GitHub Pages serves it from /room-analyzer/.
+  base: './',
   plugins: [react(), privacy],
   test: { include: ['src/**/*.test.{ts,tsx}'] },
 });

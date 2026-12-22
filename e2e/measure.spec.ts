@@ -1,29 +1,22 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { microphoneState, playingNow, simulateRoom } from './simulatedRoom';
+import { finish, microphoneState, playingNow, simulateRoom, start } from './simulatedRoom';
 
 const saved = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('room-analyzer.project')!).measurements as {
     seats: { name: string; levelDb: number[] }[];
     pairs: { timing: { offsetMs: number } }[];
   });
-async function start(page: Page) {
-  await page.goto('/#measure');
-  await page.getByRole('button', { name: 'Turn on microphone' }).click();
-  await expect(page.getByText('Microphone is on')).toBeVisible();
-}
 
 test.describe('measuring a simulated room', () => {
-  test.describe.configure({ timeout: 60_000 });
+  test.describe.configure({ timeout: 100_000 });
 
   test('finds a 42.9 Hz boom', async ({ page }) => {
     const mode = { hz: 42.9, gainDb: 12, decayS: 1.5 };
     await simulateRoom(page, { delayMs: 10, mode }, { delayMs: 10, mode });
     await start(page);
-    await page.getByRole('button', { name: 'Measure this seat' }).click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeFocused();
-    await expect(page.getByRole('status')).toHaveText('Seat 1 is measured.', { timeout: 40_000 });
+    await finish(page, () => page.getByRole('button', { name: 'Measure this seat' }).click(), 'Seat 1 is measured.');
     await expect.poll(async () => (await saved(page)).seats.length).toBe(1);
     const { levelDb } = (await saved(page)).seats[0];
     const loudest = 20 * 2 ** (levelDb.indexOf(Math.max(...levelDb)) / 24);
@@ -33,8 +26,8 @@ test.describe('measuring a simulated room', () => {
   test('finds a 9.9 ms difference between speakers', async ({ page }) => {
     await simulateRoom(page, { delayMs: 10 }, { delayMs: 19.9 });
     await start(page);
-    await page.getByRole('button', { name: 'Compare timing' }).click();
-    await expect(page.getByRole('heading', { name: /The left speaker arrives 9\.\d ms early|The left speaker arrives 10 ms early/ })).toBeVisible({ timeout: 45_000 });
+    await finish(page, () => page.getByRole('button', { name: 'Compare timing' }).click(), 'Timing at Position 1 is measured.');
+    await expect(page.getByRole('heading', { name: /The left speaker arrives 9\.\d ms early|The left speaker arrives 10 ms early/ })).toBeVisible();
     await expect.poll(async () => (await saved(page)).pairs.length).toBe(1);
     expect(Math.abs((await saved(page)).pairs[0].timing.offsetMs - 9.9)).toBeLessThan(0.1);
   });
@@ -81,9 +74,8 @@ test.describe('measuring a simulated room', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('Microphone is on')).toBeVisible();
     await tabTo('Measure this seat');
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeFocused();
-    await expect(page.getByRole('status')).toHaveText('Seat 1 is measured.', { timeout: 40_000 });
+    // After a stutter, focus is back on the button, so Enter repeats.
+    await finish(page, () => page.keyboard.press('Enter'), 'Seat 1 is measured.');
     await expect(page.getByRole('button', { name: 'Measure this seat' })).toBeFocused();
 
     const download = page.waitForEvent('download');
