@@ -1,6 +1,6 @@
 import { absorptionNeededM2, panelAreaM2, surfaceAlpha, surfaceAreaM2, volumeM3 } from '../acoustics/decay';
 import type { PeakFilter } from '../acoustics/eq';
-import { nullPositions } from '../acoustics/modes';
+import { nullPositions, type Mode } from '../acoustics/modes';
 import { delayMs, distance } from '../acoustics/paths';
 import { lowResponse } from '../acoustics/response';
 import type { BandValues, SurfaceId, Venue } from '../acoustics/types';
@@ -27,56 +27,98 @@ const RIGGER = 'Have a qualified rigger install anything overhead.';
 const MAX_POROUS_DEPTH_M = 0.6;
 /** A speaker can reasonably be raised this high. */
 const MAX_RAISE_M = 1.2;
+/** More cuts than this do more harm to the sound than good. */
+const MAX_CUTS = 6;
+/** Bottom of the 250 Hz octave band, the lowest where the panel data shows strong absorption. */
+const PANEL_FROM_HZ = 177;
 const PANEL = MATERIALS.panel_fabric_covered_6pcf!;
 const WALLS: readonly SurfaceId[] = ['stageWall', 'backWall', 'leftWall', 'rightWall'];
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+const average = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const either = (words: string[]) =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`;
 
-function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, units: Units): Fix[] {
-  const { room, stage } = venue;
-  const hz = problem.hz!;
-  const mode = problem.modes![0]!;
+function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): Fix {
+  const { room, stage, audience } = venue;
   const axis = modeAxis(mode);
   const order = Math.max(...mode.n);
-  const source = bassSource(venue);
-  const speakers = venue.speakers.some((s) => s.kind === 'sub') ? 'subwoofers' : 'speakers';
-  const partial =
-    problem.modes!.length > 1 ? `This quiets only one of the ${problem.modes!.length} standing waves at this pitch. ` : '';
-  const shifting = `${partial}Moving speakers can make a neighboring standing wave louder, so move one thing at a time and listen.`;
+  const subs = venue.speakers.filter((s) => s.kind === 'sub');
+  const mains = venue.speakers.filter((s) => s.kind === 'main');
+  const speakers = subs.length || !mains.length ? 'subwoofers' : 'speakers';
+  const partial = waves > 1 ? `This quiets only one of the ${waves} standing waves at this pitch. ` : '';
+  const placement = {
+    kind: 'placement' as const,
+    limits: `${partial}Moving speakers can make a neighboring standing wave louder, so move one thing at a time and listen.`,
+    safety: [],
+  };
 
-  let placement: Fix;
   if (axis.name === 'height') {
     const lowest = nullPositions(room.heightM, order)[0]!;
-    const practical = lowest <= MAX_RAISE_M;
-    placement = {
-      kind: 'placement',
-      recommended: practical,
-      action: practical
-        ? `Raise the ${speakers} so their centers sit about ${formatLength(lowest, units)} above the floor.`
-        : `The quiet height is ${formatLength(lowest, units)} above the floor. Raising ${speakers} that far is rarely practical, so start with the materials below.`,
-      effect: 'Speakers feed this standing wave least from its quiet height.',
-      limits: shifting,
-      safety: practical ? ['Secure raised speakers so they can’t tip or slide.'] : [],
-    };
-  } else {
-    const alongLength = axis.name === 'length';
-    const middle = alongLength ? (stage.x0 + stage.x1) / 2 : (stage.y0 + stage.y1) / 2;
-    const spots = nullPositions(alongLength ? room.lengthM : room.widthM, order)
-      .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
-      .slice(0, 3)
-      .sort((a, b) => a - b)
-      .map((m) => formatLength(m, units));
-    placement = {
-      kind: 'placement',
+    const height = formatLength(lowest, units);
+    const effect = 'Speakers feed this standing wave least from its quiet height.';
+    if (lowest > MAX_RAISE_M) {
+      return { ...placement, recommended: false, effect, action: `The quiet height is ${height} above the floor. Raising ${speakers} that far is rarely practical, so start with the materials below.` };
+    }
+    if (speakers === 'speakers') {
+      return { ...placement, recommended: false, effect, action: `The quiet height is ${height} above the floor. That is too low for main speakers, which need a clear path over people’s heads, so start with the materials below.` };
+    }
+    const now = average(subs.map((s) => s.pos.z));
+    const verb = !subs.length ? 'Place' : now > lowest ? 'Lower' : 'Raise';
+    return {
+      ...placement,
       recommended: true,
-      action: `Move the ${speakers} so they sit ${either(spots)} from the ${SURFACE_NAMES[axis.surfaces[0]]}.`,
-      effect: 'Speakers feed this standing wave least from these spots. Listeners hear it least there too.',
-      limits: shifting,
-      safety: [],
+      effect,
+      action: `${verb} the subwoofers so their centers sit about ${height} above the floor.`,
+      safety: ['Secure raised speakers so they can’t tip or slide.'],
     };
   }
+
+  const alongLength = axis.name === 'length';
+  const wall = SURFACE_NAMES[axis.surfaces[0]];
+  const middle = alongLength ? (stage.x0 + stage.x1) / 2 : (stage.y0 + stage.y1) / 2;
+  const quiet = nullPositions(alongLength ? room.lengthM : room.widthM, order);
+  const free = quiet.filter((m) => !alongLength || m <= audience.x0 || m >= audience.x1);
+  const nearest = (spots: number[]) =>
+    either(
+      [...spots]
+        .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
+        .slice(0, 3)
+        .sort((a, b) => a - b)
+        .map((m) => formatLength(m, units)),
+    );
+  if (!free.length) {
+    return {
+      ...placement,
+      recommended: false,
+      action: `The quiet spots, ${nearest(quiet)} from the ${wall}, are inside the audience area, so start with the materials below.`,
+      effect: 'Speakers feed this standing wave least from these spots.',
+    };
+  }
+  return {
+    ...placement,
+    recommended: true,
+    action: `${subs.length || mains.length ? 'Move' : 'Place'} the ${speakers} so they sit ${nearest(free)} from the ${wall}.`,
+    effect: 'Speakers feed this standing wave least from these spots. Listeners hear it least there too.',
+  };
+}
+
+/** How far each standing wave rises above the average level in the middle of the audience, in dB. */
+function wavePeaks(venue: Venue, analysis: Analysis): Map<string, number> {
+  const source = bassSource(venue);
+  const waves = analysis.problems.filter((p) => p.kind === 'standingWave');
+  if (!source || !waves.length) return new Map();
+  const top = Math.max(analysis.schroederHz, ...waves.map((p) => p.hz! + 5));
+  const response = lowResponse(venue.room, analysis.c, analysis.decay[125], source.pos, audienceCenter(venue), top);
+  return new Map(
+    waves.map((p) => [p.id, Math.max(...response.filter((r) => Math.abs(r.hz - p.hz!) <= 1).map((r) => r.db))]),
+  );
+}
+
+function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, units: Units): Fix[] {
+  const hz = problem.hz!;
+  const placements = problem.modes!.map((mode) => wavePlacement(mode, problem.modes!.length, venue, units));
+  const placement = placements.find((p) => p.recommended) ?? placements[0]!;
 
   const depth = analysis.c / hz / 4;
   const surfaces = problem.surfaces.map((s) => SURFACE_NAMES[s]);
@@ -102,16 +144,23 @@ function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, u
     limits: 'Angles are useful for flutter echo and harsh reflections instead.',
     safety: [],
   };
-  if (!source) return [placement, materials, angles];
+  const peaks = wavePeaks(venue, analysis);
+  const peak = peaks.get(problem.id);
+  if (peak === undefined) return [placement, materials, angles];
 
-  const response = lowResponse(room, analysis.c, analysis.decay[125], source.pos, audienceCenter(venue), Math.max(analysis.schroederHz, hz + 5));
-  const peak = Math.max(...response.filter((p) => Math.abs(p.hz - hz) <= 1).map((p) => p.db));
   const eq: PeakFilter = {
     hz: Math.round(hz * 10) / 10,
     gainDb: Math.round(clamp(-peak, -12, -3) * 2) / 2,
     q: Math.round(clamp((hz * analysis.decay[125]) / 2.2, 1, 10) * 10) / 10,
   };
-  const worthwhile = peak > 0;
+  const strongest = [...peaks].filter(([, level]) => level > 0).sort((a, b) => b[1] - a[1]).slice(0, MAX_CUTS);
+  const worthwhile = strongest.some(([id]) => id === problem.id);
+  const caution =
+    peak <= 0
+      ? 'With the speakers where they are, this pitch shouldn’t stand out in the middle of the audience, so a cut would mostly thin the bass. '
+      : worthwhile
+        ? ''
+        : `${MAX_CUTS} stronger pitches come first, and more cuts than that thin the sound. `;
   return [
     placement,
     materials,
@@ -121,7 +170,7 @@ function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, u
       recommended: worthwhile,
       action: `Cut ${eq.hz} Hz by ${Math.abs(eq.gainDb)} dB with a narrow band (Q ${eq.q}).`,
       effect: 'Puts less energy into the standing wave.',
-      limits: `${worthwhile ? '' : 'With the speakers where they are, this pitch shouldn’t stand out in the middle of the audience, so a cut would mostly thin the bass. '}The cut also applies where the bass wasn’t booming. Nearby standing waves can shift the real peak by a few Hz, so measure the room before using this.`,
+      limits: `${caution}The cut also applies where the bass wasn’t booming. Nearby standing waves can shift the real peak by a few Hz, so measure the room before using this.`,
       safety: [],
       eq,
     },
@@ -130,8 +179,7 @@ function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, u
 
 function wallFixes(problem: Problem, analysis: Analysis, units: Units): Fix[] {
   const walls = either(problem.surfaces.map((s) => SURFACE_NAMES[s]));
-  const depth = analysis.c / problem.hz! / 4;
-  const porous = depth <= MAX_POROUS_DEPTH_M;
+  const panelsReach = problem.hz! >= PANEL_FROM_HZ;
   return [
     {
       kind: 'placement',
@@ -143,11 +191,11 @@ function wallFixes(problem: Problem, analysis: Analysis, units: Units): Fix[] {
     },
     {
       kind: 'materials',
-      recommended: porous,
-      action: porous
-        ? `Cover the ${walls} beside the speakers with absorbent panels, about ${formatLength(depth, units)} deep including any air gap.`
-        : `Absorbent panels on the ${walls} won’t reach this pitch unless they are about ${formatLength(depth, units)} deep.`,
-      effect: porous ? 'Weakens the bounce that causes the cancellation.' : 'Moving the speakers works better here.',
+      recommended: panelsReach,
+      action: panelsReach
+        ? `Cover the ${walls} beside the speakers with fabric-covered rockwool panels.`
+        : `Absorbent panels on the ${walls} would need to be about ${formatLength(problem.values.distanceM!, units)} deep to reach this pitch. That would fill the gap the speakers sit in.`,
+      effect: panelsReach ? 'Weakens the bounce that causes the cancellation.' : 'Moving the speakers works better here.',
       limits: 'Shallower panels only clean up higher pitches.',
       safety: [FIRE],
     },
@@ -200,32 +248,43 @@ function echoFixes(problem: Problem): Fix[] {
   ];
 }
 
-const average = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
-
 function decayFixes(problem: Problem, venue: Venue, units: Units): Fix[] {
   const { decayS, targetS, bandHz } = problem.values as { decayS: number; targetS: number; bandHz: number };
-  const bass = bandHz === 125;
-  const inBand = (alpha: BandValues) => (bass ? alpha[125] : (alpha[500] + alpha[1000]) / 2);
-  const replaced = average(WALLS.map((s) => inBand(surfaceAlpha(venue, s))));
-  const gain = inBand(PANEL.alpha) - replaced;
+  const entered =
+    venue.knownDecayS === undefined
+      ? ''
+      : ' You entered the decay time yourself, so adding panels here won’t change the prediction until you clear it.';
   const materials: Fix = {
     kind: 'materials',
     recommended: true,
     action: 'Add bass traps and deeper absorbers. The walls already absorb as much as ordinary panels would.',
     effect: `Brings the decay closer to ${targetS.toFixed(1)} seconds.`,
-    limits: 'EQ can’t shorten how long sound lingers.',
+    limits: `EQ can’t shorten how long sound lingers.${entered}`,
     safety: [RIGGER, FIRE],
   };
-  if (gain <= 0.05) return [materials];
+  if (bandHz === 125) {
+    return [
+      {
+        ...materials,
+        action: 'Add bass traps in the corners and along the walls. Choose ones rated to absorb much more at 125 Hz than at 1000 Hz.',
+        effect: 'Shortens the bass without making voices and cymbals sound dull.',
+        limits: `Ordinary panels won’t fix this. They absorb more of the higher pitches, so the bass still outlasts the rest. ${materials.limits}`,
+      },
+    ];
+  }
+
+  const inBand = (alpha: BandValues) => (alpha[500] + alpha[1000]) / 2;
+  const replaced = average(WALLS.map((s) => inBand(surfaceAlpha(venue, s))));
+  if (inBand(PANEL.alpha) - replaced <= 0.05) return [materials];
 
   const area = panelAreaM2(absorptionNeededM2(volumeM3(venue.room), decayS, targetS), inBand(PANEL.alpha), replaced);
   const available = WALLS.reduce((sum, s) => sum + surfaceAreaM2(venue.room, s), 0);
   return [
     {
       ...materials,
-      action: `Add about ${formatArea(area, units)} of ${bass ? 'thick fabric-covered rockwool panels or bass traps' : 'fabric-covered rockwool panels'} on the walls and ceiling.`,
+      action: `Add about ${formatArea(area, units)} of fabric-covered rockwool panels on the walls and ceiling.`,
       effect: `Brings the decay down from ${decayS.toFixed(1)} to about ${targetS.toFixed(1)} seconds.`,
-      limits: `${area > available ? 'That is more than all four walls can hold, so use the ceiling and curtains too. ' : ''}EQ can’t shorten how long sound lingers. Spread the panels over several surfaces.`,
+      limits: `${area > available ? 'That is more than all four walls can hold, so use the ceiling and curtains too. ' : ''}Spread the panels over several surfaces. ${materials.limits}`,
       panelAreaM2: area,
     },
   ];

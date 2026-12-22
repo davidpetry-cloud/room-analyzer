@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Venue } from '../acoustics/types';
+import { midDecay } from '../acoustics/decay';
 import { demoVenue } from '../data/demoVenue';
 import { fixesFor } from './fixes';
 import { analyze, type Problem } from './problems';
@@ -91,4 +92,74 @@ it('admits when moving speakers quiets only one of two stacked standing waves', 
   const analysis = analyze(demoVenue);
   const stacked = analysis.problems.find((p) => p.modes?.length === 2)!;
   expect(fixesFor(stacked, demoVenue, analysis)[0]!.limits).toContain('only one of the 2 standing waves');
+});
+
+describe('after review', () => {
+  const fixesOf = (venue: Venue, find: (p: Problem) => boolean) => {
+    const analysis = analyze(venue);
+    return fixesFor(analysis.problems.find(find)!, venue, analysis);
+  };
+  const isMode = (n: string) => (p: Problem) => p.modes?.some((m) => m.n.join() === n) ?? false;
+  const mainsOnly = { ...demoVenue, speakers: demoVenue.speakers.filter((s) => s.kind === 'main') };
+
+  it('treats lingering bass with bass traps, not panels that would deaden the room', () => {
+    const [materials] = fixesOf(estimated, (p) => p.id === 'decay-bass');
+    expect(materials!.action).toMatch(/bass traps/);
+    expect(materials!.action).not.toMatch(/rockwool panels/);
+    expect(materials!.panelAreaM2).toBeUndefined();
+    expect(materials!.effect).not.toMatch(/\d/);
+  });
+
+  it('recommends a panel area that reaches the decay it promises', () => {
+    const { knownDecayS: _, ...big } = { ...demoVenue, room: { lengthM: 20, widthM: 14, heightM: 6 }, audience: { ...demoVenue.audience, x1: 10 } };
+    const [materials] = fixesOf(big, (p) => p.id === 'decay-overall');
+    const share = materials!.panelAreaM2! / 4;
+    const patches = (['stageWall', 'backWall', 'leftWall', 'rightWall'] as const).map((surface) => ({
+      id: surface, surface, materialId: 'panel_fabric_covered_6pcf', areaM2: share,
+    }));
+    expect(midDecay({ ...big, patches })).toBeCloseTo(1.2, 0);
+    expect(midDecay({ ...big, patches })).toBeGreaterThan(0.9);
+  });
+
+  it('says panels won’t change a decay time the user entered', () => {
+    const [materials] = fixesOf({ ...demoVenue, knownDecayS: 2 }, (p) => p.id === 'decay-overall');
+    expect(materials!.limits).toContain('You entered the decay time yourself');
+  });
+
+  it('never tells people to raise mains that already hang higher', () => {
+    const [placement] = fixesOf(mainsOnly, isMode('0,0,1'));
+    expect(placement!.action).not.toMatch(/^Raise/);
+    expect(fixesOf({ ...mainsOnly, room: { ...demoVenue.room, heightM: 2.4 }, speakers: mainsOnly.speakers.map((s) => ({ ...s, pos: { ...s.pos, z: 2 } })) }, isMode('0,0,1'))[0]).toMatchObject({ recommended: false });
+  });
+
+  it('raises low subwoofers and lowers high ones', () => {
+    const low = { ...demoVenue, room: { ...demoVenue.room, heightM: 2.4 }, speakers: demoVenue.speakers.filter((s) => s.kind === 'sub') };
+    const high = { ...low, speakers: low.speakers.map((s) => ({ ...s, pos: { ...s.pos, z: 2 } })) };
+    expect(fixesOf(low, isMode('0,0,1'))[0]!.action).toMatch(/^Raise the subwoofers/);
+    expect(fixesOf(high, isMode('0,0,1'))[0]!.action).toMatch(/^Lower the subwoofers/);
+  });
+
+  it('keeps speakers out of the audience', () => {
+    const [placement] = fixesOf(demoVenue, isMode('4,0,0'));
+    expect(placement!.action).toContain('1.88 m from the stage wall');
+    expect(placement!.action).not.toMatch(/5\.63|9\.38|13\.13/);
+    const [crowded] = fixesOf({ ...demoVenue, audience: { ...demoVenue.audience, x0: 0.5, x1: 14.5 } }, isMode('2,0,0'));
+    expect(crowded).toMatchObject({ recommended: false });
+    expect(crowded!.action).toContain('inside the audience area');
+  });
+
+  it('never fills the speaker’s own space with panels', () => {
+    const close = { ...mainsOnly, speakers: mainsOnly.speakers.map((s) => ({ ...s, pos: { ...s.pos, x: 0.6, y: 5 } })) };
+    const [, materials] = fixesOf(close, (p) => p.kind === 'wallCancellation');
+    expect(materials).toMatchObject({ recommended: false });
+    expect(materials!.action).toContain('fill the gap');
+  });
+
+  it('recommends no more than six EQ cuts', () => {
+    for (const venue of [{ ...demoVenue, room: { lengthM: 15, widthM: 20, heightM: 8 }, knownDecayS: 4, audience: { ...demoVenue.audience, y1: 19 } }, estimated]) {
+      const analysis = analyze(venue);
+      const cuts = analysis.problems.flatMap((p) => fixesFor(p, venue, analysis)).filter((f) => f.kind === 'eq' && f.recommended);
+      expect(cuts.length).toBeLessThanOrEqual(6);
+    }
+  });
 });

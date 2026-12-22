@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { LIMITS } from './limits';
 import { lengthValue, parseLength, type Units } from './units';
 
@@ -8,6 +8,8 @@ type NumberFieldProps = {
   show: (value: number) => string;
   read: (text: string) => number | null;
   range: readonly [number, number];
+  /** How far past each limit still counts as the limit, because the message rounds it. */
+  slack?: readonly [number, number];
   error: string;
   unit?: string;
   hint?: string;
@@ -16,16 +18,42 @@ type NumberFieldProps = {
   onClear?: () => void;
 };
 
-/** A number typed as text. Invalid text stays visible with a message, and the last valid value stays in use. */
-export function NumberField({ label, value, show, read, range, error, unit, hint, onChange, onClear }: NumberFieldProps) {
+/** Moves focus to a section's Add button before the control that had focus disappears. */
+export function focusAdd(e: MouseEvent<HTMLElement>) {
+  e.currentTarget.closest('.section-body')?.querySelector<HTMLElement>('.add')?.focus();
+}
+
+/** A number typed as text. Invalid text stays visible with a message, and the value from before the edit stays in use. */
+export function NumberField({ label, value, show, read, range, slack = [0, 0], error, unit, hint, onChange, onClear }: NumberFieldProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  const isValid = (text: string) => {
-    if (onClear && text.trim() === '') return true;
-    const parsed = read(text);
-    return parsed !== null && parsed >= range[0] && parsed <= range[1];
+  /** The value to fall back on while the draft is invalid. */
+  const before = useRef(value);
+
+  /** The typed number, moved onto a limit it only misses by rounding. Null when it can't be used. */
+  const parse = (text: string): number | null => {
+    const n = read(text);
+    if (n === null || n < range[0] - slack[0] || n > range[1] + slack[1]) return null;
+    return Math.min(Math.max(n, range[0]), range[1]);
   };
-  const invalid = draft !== null && !isValid(draft);
+  const isEmpty = (text: string) => onClear !== undefined && text.trim() === '';
+  const invalid = draft !== null && !isEmpty(draft) && parse(draft) === null;
+
+  const commit = (next: number | undefined) => {
+    if (next === value) return;
+    if (next === undefined) onClear?.();
+    else onChange(next);
+  };
+  const type = (text: string) => {
+    if (draft === null) before.current = value;
+    setDraft(text);
+    commit(isEmpty(text) ? undefined : (parse(text) ?? before.current));
+  };
+
+  // A linked field can move the limits and make a rejected number valid.
+  useEffect(() => {
+    if (draft !== null && !invalid && !isEmpty(draft)) commit(parse(draft)!);
+  }, [range[0], range[1]]);
 
   return (
     <div className="field">
@@ -39,33 +67,26 @@ export function NumberField({ label, value, show, read, range, error, unit, hint
           value={draft ?? (value === undefined ? '' : show(value))}
           aria-invalid={invalid}
           aria-describedby={invalid ? `${id}-error` : hint ? `${id}-hint` : undefined}
-          onChange={(e) => {
-            const text = e.target.value;
-            setDraft(text);
-            if (!isValid(text)) return;
-            if (text.trim() === '') onClear?.();
-            else onChange(read(text)!);
-          }}
+          onChange={(e) => type(e.target.value)}
           onBlur={() => {
             if (!invalid) setDraft(null);
           }}
         />
         {unit && <span className="unit" aria-hidden="true">{unit}</span>}
       </div>
-      {invalid ? (
-        <p className="field-error" id={`${id}-error`}>{error}</p>
-      ) : (
-        hint && <p className="field-hint" id={`${id}-hint`}>{hint}</p>
-      )}
+      <div aria-live="polite">{invalid && <p className="field-error" id={`${id}-error`}>{error}</p>}</div>
+      {!invalid && hint && <p className="field-hint" id={`${id}-hint`}>{hint}</p>}
     </div>
   );
 }
 
 export function rangeText([min, max]: readonly [number, number], units: Units): string {
-  return units === 'm'
-    ? `${min} and ${max} m (${lengthValue(min, 'ft')} and ${feet(max)} ft)`
-    : `${lengthValue(min, 'ft')} and ${feet(max)} ft (${min} and ${max} m)`;
+  const meters = `${lengthValue(min, 'm')} and ${lengthValue(max, 'm')} m`;
+  const inFeet = `${lengthValue(min, 'ft')} and ${feet(max)} ft`;
+  return units === 'm' ? `${meters} (${inFeet})` : `${inFeet} (${meters})`;
 }
+/** Half of the last digit shown in the message, in meters. */
+const LENGTH_SLACK = { m: [0.0051, 0.0051], ft: [0.0153, 0.153] } as const;
 const feet = (m: number) => Math.round(Number(lengthValue(m, 'ft')));
 
 type LengthFieldProps = {
@@ -86,6 +107,7 @@ export function LengthField({ label, noun, value, units, range = LIMITS.across, 
       show={(m) => lengthValue(m, units)}
       read={(text) => parseLength(text, units)}
       range={range}
+      slack={LENGTH_SLACK[units]}
       error={`Enter a ${noun} between ${rangeText(range, units)}.`}
       unit={units}
       onChange={onChange}

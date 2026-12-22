@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoVenue } from '../data/demoVenue';
 import { App } from './App';
 import { exportProject } from './storage';
@@ -60,7 +60,7 @@ it('opens a project and can undo it', async () => {
   await user.upload(screen.getByLabelText('Open project'), new File([text], 'venue.json', { type: 'application/json' }));
   const name = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Venue name' }).value;
   await vi.waitFor(() => expect(name()).toBe('The Basement'));
-  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  await user.click(screen.getByRole('button', { name: 'Go back to Sample club' }));
   expect(name()).toBe('Sample club');
 });
 
@@ -89,4 +89,99 @@ it('reopens the autosaved room', () => {
   localStorage.setItem('room-analyzer.project', exportProject({ ...demoVenue, name: 'Saved hall' }));
   render(<App />);
   expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Venue name' }).value).toBe('Saved hall');
+});
+
+describe('after review', () => {
+  const box = (name: string, i = 0) => screen.getAllByRole<HTMLInputElement>('textbox', { name })[i]!;
+  const retype = async (user: ReturnType<typeof userEvent.setup>, field: HTMLInputElement, text: string) => {
+    await user.clear(field);
+    await user.type(field, text);
+  };
+  const start = (units = 'm') => {
+    localStorage.setItem('room-analyzer.units', units);
+    render(<App />);
+    document.querySelectorAll('details').forEach((d) => (d.open = true));
+    return userEvent.setup();
+  };
+  const saved = () => JSON.parse(localStorage.getItem('room-analyzer.project')!).venue;
+  const errorOf = (field: HTMLInputElement) =>
+    field.ariaInvalid === 'true' ? document.getElementById(field.getAttribute('aria-describedby')!)!.textContent : null;
+
+  it('uses an edge that becomes valid when its partner changes', async () => {
+    const user = start();
+    const front = () => box('Front edge, from stage wall', 1);
+    await retype(user, front(), '16');
+    expect(errorOf(front())).toContain('Enter a distance');
+    await vi.waitFor(() => expect(saved().audience.x0).toBe(5));
+    await retype(user, box('Rear edge, from stage wall', 1), '25');
+    expect(errorOf(front())).toBeNull();
+    await vi.waitFor(() => expect(saved().audience).toMatchObject({ x0: 16, x1: 25 }), { timeout: 2000 });
+  });
+
+  it.each([['Length', 0, '197'], ['Height', 0, '66'], ['Front edge, from stage wall', 1, '46']] as const)(
+    'accepts the limit it states for %s', async (name, i, text) => {
+      const user = start('ft');
+      await retype(user, box(name, i), text);
+      expect(errorOf(box(name, i))).toBeNull();
+    },
+  );
+
+  it('announces field errors', async () => {
+    const user = start();
+    const live = box('Length').closest('.field')!.querySelector('[aria-live="polite"]')!;
+    expect(live.textContent).toBe('');
+    await user.clear(box('Length'));
+    expect(live.textContent).toContain('Enter a length');
+  });
+
+  it('reads 1,200 as twelve hundred square feet', async () => {
+    const user = start('ft');
+    await user.click(screen.getByRole('button', { name: 'Add panel or curtain' }));
+    await retype(user, box('Area'), '1,200');
+    await user.tab();
+    expect(box('Area').value).toBe('1200');
+  });
+
+  it('explains what a known decay time overrides', async () => {
+    const user = start();
+    const decay = box('Known decay time (RT60), optional');
+    const hint = () => document.getElementById(decay.getAttribute('aria-describedby')!)!.textContent;
+    expect(hint()).toContain('panels won’t change it');
+    await user.clear(decay);
+    expect(hint()).toBe('Leave empty to estimate it from the surfaces.');
+  });
+
+  it('never loses a room when going back', async () => {
+    const user = start();
+    await user.click(screen.getByRole('button', { name: 'New room' }));
+    await retype(user, box('Venue name'), 'My hall');
+    await user.upload(screen.getByLabelText('Open project'), new File(['x'], 'x.json', { type: 'application/json' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Go back to Sample club' }));
+    expect(box('Venue name').value).toBe('Sample club');
+    await user.click(screen.getByRole('button', { name: 'Go back to My hall' }));
+    expect(box('Venue name').value).toBe('My hall');
+  });
+
+  it('keeps focus nearby when something is removed', async () => {
+    const user = start();
+    await user.click(screen.getByRole('button', { name: 'Remove Left sub' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add speaker' }));
+    await user.click(screen.getByRole('button', { name: 'Remove kick drum' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add instrument' }));
+    await user.click(screen.getByRole('button', { name: 'Add panel or curtain' }));
+    await user.click(screen.getByRole('button', { name: 'Remove panel 1' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add panel or curtain' }));
+    await user.click(screen.getByRole('button', { name: 'New room' }));
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Your venue' }));
+  });
+
+  it('stays on the problem while its speaker moves', async () => {
+    const user = start();
+    await user.click(screen.getByRole('button', { name: /^Missing sound near 57/ }));
+    screen.getByRole('button', { name: /^LM Left main/ }).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('heading', { name: /^How to fix: Missing sound/ })).toBeTruthy();
+  });
 });

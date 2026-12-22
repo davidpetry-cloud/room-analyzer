@@ -1,6 +1,6 @@
 import type { PlacedInstrument, Speaker, Vec3, Venue } from '../acoustics/types';
 import { INSTRUMENTS } from '../data/instruments';
-import { LengthField, SelectField, TextField } from './fields';
+import { focusAdd, LengthField, SelectField, TextField } from './fields';
 import { LIMITS, MAX_ITEMS } from './limits';
 import type { Units } from './units';
 
@@ -39,13 +39,14 @@ export function SpeakerTable({ venue, units, onChange }: Props) {
             <option value="monitor">Stage monitor</option>
           </SelectField>
           <PositionFields pos={s.pos} units={units} onChange={(pos) => update(s.id, { pos })} />
-          <button type="button" className="quiet" onClick={() => onChange({ ...venue, speakers: speakers.filter((x) => x.id !== s.id) })}>
+          <button type="button" className="quiet" onClick={(e) => { focusAdd(e); onChange({ ...venue, speakers: speakers.filter((x) => x.id !== s.id) }); }}>
             Remove {s.name || `speaker ${i + 1}`}
           </button>
         </fieldset>
       ))}
       <button
         type="button"
+        className="add"
         disabled={speakers.length >= MAX_ITEMS}
         onClick={() =>
           onChange({
@@ -80,7 +81,7 @@ export function InstrumentTable({ venue, units, onChange }: Props) {
             <button
               type="button"
               className="quiet"
-              onClick={() => onChange({ ...venue, instruments: instruments.filter((x) => x.id !== item.id) })}
+              onClick={(e) => { focusAdd(e); onChange({ ...venue, instruments: instruments.filter((x) => x.id !== item.id) }); }}
             >
               Remove {label.toLowerCase()}
             </button>
@@ -89,6 +90,7 @@ export function InstrumentTable({ venue, units, onChange }: Props) {
       })}
       <button
         type="button"
+        className="add"
         disabled={instruments.length >= MAX_ITEMS}
         onClick={() => onChange({ ...venue, instruments: [...instruments, { id: newId(), instrumentId: 'bass4', pos: onStage(venue) }] })}
       >

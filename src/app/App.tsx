@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Venue } from '../acoustics/types';
 import { lowResponse } from '../acoustics/response';
-import { analyze, audienceCenter, bassSource, fitToRoom } from '../advice/problems';
+import { analyze, audienceCenter, bassSource, fitToRoom, followProblem, type Problem } from '../advice/problems';
 import { demoVenue } from '../data/demoVenue';
 import { emptyVenue } from '../data/emptyVenue';
 import { FixPanel } from './FixPanel';
@@ -14,6 +14,8 @@ import { autosave, exportProject, importProject, loadAutosave } from './storage'
 import { defaultUnits, type Units } from './units';
 
 type Notice = { kind: 'info' | 'error'; text: string; undo?: Venue };
+
+const roomName = (venue: Venue) => venue.name.trim() || 'the previous room';
 
 function download(venue: Venue) {
   const url = URL.createObjectURL(new Blob([exportProject(venue)], { type: 'application/json' }));
@@ -45,11 +47,11 @@ export function App() {
   const count = analysis.problems.length;
   const countText = count === 1 ? '1 likely problem' : `${count} likely problems`;
 
-  const [selectedId, setSelectedId] = useState<string>();
-  const selected = analysis.problems.find((p) => p.id === selectedId) ?? analysis.problems[0];
+  const [chosen, setChosen] = useState<Problem>();
+  const selected = (chosen && followProblem(chosen, analysis.problems)) ?? analysis.problems[0];
   const fixHeading = useRef<HTMLHeadingElement>(null);
   const select = (id: string) => {
-    flushSync(() => setSelectedId(id));
+    flushSync(() => setChosen(analysis.problems.find((p) => p.id === id)));
     fixHeading.current?.focus();
   };
 
@@ -70,17 +72,19 @@ export function App() {
     return () => clearTimeout(timer);
   }, [venue, units]);
 
-  const replace = (next: Venue, text: string, undo?: Venue) => {
+  /** Swaps in a whole room and always keeps the way back to the one it replaces. */
+  const replace = (next: Venue, text: string) => {
     setVenue(next);
     setRevision((r) => r + 1);
-    setNotice({ kind: 'info', text, ...(undo ? { undo } : {}) });
+    setNotice({ kind: 'info', text, undo: venue });
   };
 
+  const setupHeading = useRef<HTMLHeadingElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const open = async (file: File) => {
     const result = importProject(await file.text().catch(() => ''));
-    if (result.ok) replace(result.venue, `Opened ${result.venue.name || 'project'}.`, venue);
-    else setNotice({ kind: 'error', text: `${file.name} can’t be opened. ${result.reason}` });
+    if (result.ok) replace(result.venue, `Opened ${result.venue.name || 'project'}.`);
+    else setNotice((n) => ({ ...n, kind: 'error', text: `${file.name} can’t be opened. ${result.reason}` }));
     fileInput.current!.value = '';
   };
 
@@ -89,8 +93,8 @@ export function App() {
       <header className="top">
         <h1>Room Analyzer</h1>
         <div className="actions">
-          <button type="button" onClick={() => replace(emptyVenue, 'Started a new room.', venue)}>New room</button>
-          <button type="button" onClick={() => replace(demoVenue, 'Loaded the sample room.', venue)}>Load sample room</button>
+          <button type="button" onClick={() => replace(emptyVenue, 'Started a new room.')}>New room</button>
+          <button type="button" onClick={() => replace(demoVenue, 'Loaded the sample room.')}>Load sample room</button>
           <label className="button file">
             Open project
             <input ref={fileInput} type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && void open(e.target.files[0])} />
@@ -112,16 +116,18 @@ export function App() {
         <div className={`notice ${notice.kind}`}>
           <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
           {notice.undo && (
-            <button type="button" onClick={() => replace(notice.undo!, 'Went back to your previous room.')}>Undo</button>
+            <button type="button" onClick={() => replace(notice.undo!, `Went back to ${roomName(notice.undo!)}.`)}>
+              Go back to {roomName(notice.undo)}
+            </button>
           )}
-          <button type="button" className="quiet" onClick={() => setNotice(null)}>Dismiss</button>
+          <button type="button" className="quiet" onClick={() => { setupHeading.current?.focus(); setNotice(null); }}>Dismiss</button>
         </div>
       )}
       {!canSave && <p className="notice error">Autosave is off in this browser. Export your project to keep it.</p>}
 
       <main>
         <section className="setup" aria-labelledby="setup-title">
-          <h2 id="setup-title">Your venue</h2>
+          <h2 id="setup-title" ref={setupHeading} tabIndex={-1}>Your venue</h2>
           <RoomForm key={revision} venue={venue} units={units} onChange={setVenue} />
         </section>
         <section className="drawing" aria-labelledby="drawing-title">

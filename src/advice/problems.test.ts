@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Venue } from '../acoustics/types';
 import { demoVenue } from '../data/demoVenue';
-import { analyze, type ProblemKind } from './problems';
+import { analyze, followProblem, type ProblemKind } from './problems';
 
 const kinds = (venue: Venue, kind: ProblemKind) => analyze(venue).problems.filter((p) => p.kind === kind);
 const near = (hz: number) => (p: { hz?: number }) => Math.abs(p.hz! - hz) < 0.1;
@@ -141,5 +141,50 @@ describe('unusual input', () => {
     expect(analyze({ ...demoVenue, irregular: true }).warnings).toContain(
       'This room isn’t a simple box, so treat these results as rough guidance.',
     );
+  });
+});
+
+describe('after review', () => {
+  const [mainL, , subL] = demoVenue.speakers;
+
+  it('reports a main-to-sub gap even when another sub is farthest away', () => {
+    const speakers = [
+      { ...subL!, id: 'rear', pos: { x: 1, y: 5, z: 0.3 } },
+      { ...mainL!, id: 'main', pos: { x: 1, y: 5, z: 2.5 } },
+      { ...subL!, id: 'front', pos: { x: 4, y: 5, z: 0.3 } },
+    ];
+    const found = kinds({ ...demoVenue, speakers }, 'timing');
+    expect(found.map((p) => p.itemIds)).toEqual([['front', 'main']]);
+    expect(found[0]!.values.delayMs).toBeCloseTo(8.4, 0);
+  });
+
+  it('calls a wave quiet only when it really is', () => {
+    const seated = { ...demoVenue, room: { ...demoVenue.room, heightM: 4.5 }, audience: { ...demoVenue.audience, earHeightM: 1.2 } };
+    const wave = kinds(seated, 'standingWave').find(near(38.1))!;
+    expect(wave.values.audienceDb).toBeGreaterThan(-10);
+    expect(wave.who).toMatch(/^The audience hears it, but not at its strongest\./);
+    expect(kinds(demoVenue, 'standingWave').find(near(42.9))!.who).toMatch(/^Mostly quiet at audience ear height\./);
+  });
+
+  it('follows a problem whose speaker moves', () => {
+    const before = kinds(demoVenue, 'wallCancellation')[0]!;
+    const speakers = demoVenue.speakers.map((s) => (s.id === 'main-l' ? { ...s, pos: { ...s.pos, y: 1.6 } } : s));
+    const after = analyze({ ...demoVenue, speakers }).problems;
+    expect(followProblem(before, after)!.itemIds).toEqual(['main-l']);
+  });
+
+  it('follows two stacked waves after the room changes', () => {
+    const before = kinds(demoVenue, 'standingWave').find((p) => p.modes!.length === 2)!;
+    const after = analyze({ ...demoVenue, room: { ...demoVenue.room, lengthM: 15.5 } }).problems;
+    const found = followProblem(before, after)!;
+    const id = (p: { modes?: { n: readonly number[] }[] }) => p.modes!.map((m) => m.n.join());
+    expect(id(before)).toEqual(expect.arrayContaining(id(found)));
+    expect(followProblem(before, [])).toBeUndefined();
+  });
+
+  it('says when a known decay time doesn’t suit the room', () => {
+    const own = { ...demoVenue, room: { lengthM: 40, widthM: 30, heightM: 12 } };
+    expect(analyze(own).warnings.join()).toMatch(/1\.2 s decay time you entered is far from the \d+\.\d s/);
+    expect(analyze(demoVenue).warnings).toEqual([]);
   });
 });

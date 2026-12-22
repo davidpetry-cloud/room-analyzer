@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Patch, Rect, SurfaceId, Venue } from '../acoustics/types';
 import { SURFACE_NAMES } from '../advice/problems';
 import { MATERIALS } from '../data/materials';
-import { LengthField, NumberField, SelectField, TextField } from './fields';
+import { focusAdd, LengthField, NumberField, SelectField, TextField } from './fields';
 import { LIMITS, MAX_ITEMS } from './limits';
 import { InstrumentTable, SpeakerTable } from './PlacementTable';
 import type { Units } from './units';
@@ -15,6 +15,9 @@ const plainNumber = (text: string) => {
   const clean = text.trim().replace(',', '.');
   return /^-?(\d+\.?\d*|\.\d+)$/.test(clean) ? Number(clean) : null;
 };
+/** Areas are often typed with a thousands comma, such as 1,200. */
+const areaNumber = (text: string) =>
+  plainNumber(/^\s*[1-9]\d{0,2}(,\d{3})+(\.\d+)?\s*$/.test(text) ? text.replaceAll(',', '') : text);
 const SQ_FT = 0.3048 ** 2;
 
 function MaterialOptions({ groups }: { groups?: string[] }) {
@@ -90,7 +93,11 @@ export function RoomForm({ venue, units, onChange }: Props) {
           range={LIMITS.knownDecay}
           error="Enter a decay time between 0.2 and 10 seconds, or leave it empty."
           unit="s"
-          hint="Leave empty to estimate it from the surfaces."
+          hint={
+            venue.knownDecayS === undefined
+              ? 'Leave empty to estimate it from the surfaces.'
+              : 'The prediction uses this time, so changing surfaces or panels won’t change it. Clear it to estimate from the surfaces.'
+          }
           onChange={(knownDecayS) => onChange({ ...venue, knownDecayS })}
           onClear={() => {
             const { knownDecayS: _, ...rest } = venue;
@@ -124,7 +131,7 @@ export function RoomForm({ venue, units, onChange }: Props) {
               value={p.areaM2}
               show={(m2) => String(Math.round((m2 / areaUnit) * 10) / 10)}
               read={(text) => {
-                const n = plainNumber(text);
+                const n = areaNumber(text);
                 return n === null ? null : n * areaUnit;
               }}
               range={LIMITS.area}
@@ -132,13 +139,14 @@ export function RoomForm({ venue, units, onChange }: Props) {
               unit={units === 'ft' ? 'sq ft' : 'm²'}
               onChange={(areaM2) => setPatch(p.id, { areaM2 })}
             />
-            <button type="button" className="quiet" onClick={() => onChange({ ...venue, patches: patches.filter((x) => x.id !== p.id) })}>
+            <button type="button" className="quiet" onClick={(e) => { focusAdd(e); onChange({ ...venue, patches: patches.filter((x) => x.id !== p.id) }); }}>
               Remove panel {i + 1}
             </button>
           </fieldset>
         ))}
         <button
           type="button"
+          className="add"
           disabled={patches.length >= MAX_ITEMS}
           onClick={() =>
             onChange({

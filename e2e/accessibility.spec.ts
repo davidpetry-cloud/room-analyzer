@@ -10,7 +10,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.goto('/');
         await page.getByRole('button', { name: 'New room' }).click();
         await page.getByRole('button', { name: /^Show \d+ low-priority/ }).click();
-        await page.getByRole('button', { name: 'Undo' }).click();
+        await page.getByRole('button', { name: 'Go back to Sample club' }).click();
         await page.getByRole('checkbox', { name: 'This room isn’t a simple box' }).check();
         await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
         await page.getByRole('button', { name: 'Add panel or curtain' }).click();

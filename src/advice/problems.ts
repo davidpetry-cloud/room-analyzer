@@ -49,6 +49,8 @@ export const SURFACE_NAMES: Record<SurfaceId, string> = {
 
 const LOWEST_HZ = 20;
 const MAX_WAVES = 12;
+/** At this level below its peak, a standing wave no longer stands out. */
+const QUIET_DB = -10;
 const AXES = [
   { name: 'length', surfaces: ['stageWall', 'backWall'] },
   { name: 'width', surfaces: ['leftWall', 'rightWall'] },
@@ -143,6 +145,7 @@ function standingWaves(venue: Venue, c: number, limitHz: number, bandwidthHz: nu
     const heard = Math.max(
       ...modes.map((m) => grid.filter((p) => db(modePressure(m, room, p)) >= -3).length / grid.length),
     );
+    const loudestDb = Math.max(...modes.flatMap((m) => grid.map((p) => db(modePressure(m, room, p)))));
     const audienceDb = Math.max(...modes.map((m) => db(modePressure(m, room, center))));
     const score =
       1 + (instruments.length > 0 ? 2 : 0) + Number(stacked) + Number(driven) + Number(heard >= 0.5);
@@ -160,8 +163,10 @@ function standingWaves(venue: Venue, c: number, limitHz: number, bandwidthHz: nu
       heard >= 0.5
         ? `At least half the audience hears it strongly. It is ${loudest}.`
         : heard > 0
-          ? `Part of the audience hears it strongly and others barely notice. It is ${loudest}.`
-          : `Mostly quiet at audience ear height. It is ${loudest}.`;
+          ? `Part of the audience hears it strongly and others hear it less. It is ${loudest}.`
+          : loudestDb > QUIET_DB
+            ? `The audience hears it, but not at its strongest. It is ${loudest}.`
+            : `Mostly quiet at audience ear height. It is ${loudest}.`;
     return {
       score,
       problem: {
@@ -206,8 +211,8 @@ function wallCancellations(venue: Venue, c: number): Problem[] {
     if (!group.surfaces.includes(surface)) group.surfaces.push(surface);
     groups.set(key, group);
   }
-  return [...groups].map(([key, { hz, distanceM, speakers, surfaces }]) => ({
-    id: `wall-${key}`,
+  return [...groups.values()].map(({ hz, distanceM, speakers, surfaces }) => ({
+    id: `wall-${speakers.map((s) => s.id).join('+')}`,
     kind: 'wallCancellation',
     severity: 'Medium',
     title: `Missing sound near ${hz.toFixed(0)} Hz`,
@@ -326,11 +331,12 @@ function timingGaps(venue: Venue, c: number): Problem[] {
     .filter((s) => s.kind !== 'monitor')
     .map((speaker) => ({ speaker, distanceM: distance(speaker.pos, listener) }))
     .sort((a, b) => b.distanceM - a.distanceM);
-  const last = speakers[0];
-  if (!last) return [];
-  return speakers.slice(1).flatMap(({ speaker, distanceM }): Problem[] => {
+  return speakers.flatMap(({ speaker, distanceM }): Problem[] => {
+    // Subs are timed against the farthest main, and mains against the farthest speaker of any kind.
+    const last = speakers.find((s) => speaker.kind === 'main' || s.speaker.kind === 'main');
+    if (!last) return [];
     const gap = delayMs(distanceM, last.distanceM, c);
-    if (gap <= 1 || (speaker.kind === 'sub' && last.speaker.kind === 'sub')) return [];
+    if (gap <= 1) return [];
     return [
       {
         id: `timing-${speaker.id}`,
@@ -349,12 +355,38 @@ function timingGaps(venue: Venue, c: number): Problem[] {
   });
 }
 
+/** Finds the same problem again after the venue changed, so a selection can stay on it. */
+export function followProblem(previous: Problem, problems: Problem[]): Problem | undefined {
+  const same = problems.find((p) => p.id === previous.id);
+  if (same) return same;
+  const waves = new Set(previous.modes?.map((m) => m.n.join()));
+  const related = problems.filter(
+    (p) =>
+      p.kind === previous.kind &&
+      (p.modes?.some((m) => waves.has(m.n.join())) || p.itemIds.some((id) => previous.itemIds.includes(id))),
+  );
+  // When a pair of speakers splits up, the one whose pitch changed is the one being moved.
+  return related.find((p) => p.kind === 'wallCancellation' && p.hz !== previous.hz) ?? related[0];
+}
+
+/** Flags a decay time typed in for a different room. */
+function decayMismatch(venue: Venue): string[] {
+  const { knownDecayS, ...unknown } = venue;
+  if (knownDecayS === undefined) return [];
+  const estimate = midDecay(unknown);
+  if (estimate < 2 * knownDecayS && estimate > knownDecayS / 2) return [];
+  return [
+    `The ${knownDecayS} s decay time you entered is far from the ${estimate.toFixed(1)} s these surfaces suggest. If it belongs to another room, clear it under Room.`,
+  ];
+}
+
 const RANK: Record<Severity, number> = { High: 0, Medium: 1, Low: 2 };
 
 /** Finds the likely sound problems in a venue, most serious first. */
 export function analyze(input: Venue): Analysis {
   const { venue, warnings } = fitToRoom(input);
   if (venue.irregular) warnings.unshift('This room isn’t a simple box, so treat these results as rough guidance.');
+  warnings.push(...decayMismatch(venue));
   const c = speedOfSound(venue.temperatureC);
   const decay = decayTimes(venue);
   const limitHz = schroederHz(midDecay(venue), volumeM3(venue.room));
