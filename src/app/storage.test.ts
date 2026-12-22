@@ -81,3 +81,11 @@ it.each([
 ])('names the part that is wrong: %s', (part, text) => {
   expect(importProject(text)).toEqual({ ok: false, reason: `The ${part} in this file is missing or out of range.` });
 });
+
+it('keeps seat positions, and still opens files saved without them', () => {
+  const placed = { ...seat, position: { x: 6, y: 2.5 } };
+  const opened = importProject(exportProject({ venue: demoVenue, measurements: { seats: [placed, { ...seat, id: 'other' }], pairs: [] } }));
+  expect(opened.ok && opened.project.measurements.seats.map((s) => s.position)).toEqual([{ x: 6, y: 2.5 }, undefined]);
+  const bad = exportProject({ venue: demoVenue, measurements: { seats: [{ ...seat, position: { x: 'far', y: 1 } as never }], pairs: [] } });
+  expect(importProject(bad)).toEqual({ ok: false, reason: 'The measurements in this file are damaged.' });
+});

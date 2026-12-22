@@ -143,8 +143,10 @@ function readMeasurements(value: unknown): Measurements {
         decay[band] = d && { seconds: number(d.seconds, [0, 1000], part), method: known(d.method, METHODS, part) };
         return 0;
       });
+      const place = s.position === undefined ? null : fields(s.position, part);
       return {
         ...label(s),
+        ...(place && { position: { x: number(place.x, LIMITS.across, part), y: number(place.y, LIMITS.across, part) } }),
         output: known(s.output, OUTPUTS, part),
         calibrated: flag(s.calibrated),
         processed: flag(s.processed),

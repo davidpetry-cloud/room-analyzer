@@ -47,7 +47,7 @@ const known = (values: (number | undefined)[]) => values.filter((v): v is number
 const oneDecimal = (v: number) => Math.round(v * 10) / 10;
 
 /** Average over seats and bands, or undefined when no seat had enough signal. */
-function averageDecay(seats: SeatResult[], bands: Band[]): number | undefined {
+export function averageDecay(seats: SeatResult[], bands: Band[]): number | undefined {
   const values = known(seats.flatMap((s) => bands.map((b) => s.decay[b]?.seconds)));
   return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : undefined;
 }

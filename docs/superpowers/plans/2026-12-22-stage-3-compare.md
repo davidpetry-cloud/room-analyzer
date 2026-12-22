@@ -58,7 +58,7 @@ Simulated rooms, 2026-12-22. This doesn't prove accuracy in a real room.
 // analyze.ts: SeatResult gains
 position?: { x: number; y: number };
 // compare.ts
-export type Agreement = 'Estimate' | 'Measured' | 'Possible match' | 'Confirmed by both' | 'Simulated match';
+export type Agreement = 'Estimate' | 'Measured' | 'Possible match' | 'Confirmed by both' | 'Simulated' | 'Simulated match';
 export type RoomFit = { fit: number; seats: number } | null; // null below 3 placed seats
 export type PlanItem = { id: string; label: Agreement; title: string; severity?: Severity; problem?: Problem; findings: Finding[]; note?: string };
 export function roomFit(venue: Venue, analysis: Analysis, seats: SeatResult[]): RoomFit;

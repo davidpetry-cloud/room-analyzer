@@ -380,7 +380,7 @@ function decayMismatch(venue: Venue): string[] {
   ];
 }
 
-const RANK: Record<Severity, number> = { High: 0, Medium: 1, Low: 2 };
+export const RANK: Record<Severity, number> = { High: 0, Medium: 1, Low: 2 };
 
 /** Finds the likely sound problems in a venue, most serious first. */
 export function analyze(input: Venue): Analysis {

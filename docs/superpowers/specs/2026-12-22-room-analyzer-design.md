@@ -67,6 +67,10 @@ Platform: a browser app was chosen over a desktop app because there is nothing t
 
 - The problem list is the main result. Graphs support it.
 - Every problem shows a severity word, the cause, who will hear it and where, and a label: **Estimate**, **Measured**, or **Confirmed by both**.
+  - **Confirmed by both** needs at least three measured seats with a position in the room, and predicted bass that follows the measured bass at those seats. Otherwise a match reads **Possible match**. (Approved 2026-12-22.)
+  - Flutter echo, late echoes and missing sound near a wall stay **Estimate**, with a way to check them by ear. The microphone can't confirm them yet. (Approved 2026-12-22.)
+  - Bass traps and angled panels get no predicted numbers, because the effect depends on the product. (Approved 2026-12-22.)
+  - Simulated results read **Simulated** or **Simulated match**, and never confirm anything.
 - Every graph has a one-sentence plain-language summary above it.
 - A demo venue loads with one click and includes simulated measurements, so every screen can be explored without a microphone.
 
