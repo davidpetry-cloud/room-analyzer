@@ -25,5 +25,5 @@ Local storage isn't encrypted. Anyone who can use the same browser profile can s
 
 - Package versions are pinned, and packages can't run scripts when they are installed.
 - Automated checks have read-only access, use no secrets, and pin each GitHub Action to an exact commit.
-- Publishing is started by hand, only from `main`, and only after the checks pass. Only the publishing step may write to GitHub Pages.
+- Publishing starts when a change is merged into `main`, or by hand. It only publishes `main`, and only after the checks pass. Only the publishing step may write to GitHub Pages.
 - Dependabot suggests updates weekly, after releases have been out for seven days.

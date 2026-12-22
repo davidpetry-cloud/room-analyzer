@@ -113,7 +113,7 @@ With [Claude Code](https://code.claude.com/docs), open this folder and try:
 
 ## Update the live app
 
-Merging a change doesn't publish it. To update the live app, the owner opens **Actions > Publish** and presses **Run workflow** on the `main` branch. It runs the unit and browser checks first, and publishes only if they pass.
+Merging a change into `main` publishes it. The unit and browser checks run first, and the live app changes only if they pass. The owner can also publish by hand: open **Actions > Publish** and press **Run workflow** on the `main` branch.
 
 To publish your own copy, set **Settings > Pages > Source** to **GitHub Actions** first. On GitHub's free plan, the repository must be public.
 
