@@ -181,11 +181,10 @@ function Drawing({ venue, problem, units, onMove, view, scale }: Props & { view:
                   role: 'button',
                   tabIndex: 0,
                   onKeyDown: nudge(item),
-                  'aria-label': `${item.name}, ${formatLength(item.pos.x, units)} from the stage wall, ${formatLength(item.pos.y, units)} from the left wall, ${formatLength(item.pos.z, units)} high. Arrow keys move it, Page Up and Page Down change its height.`,
+                  'aria-label': `${initials(item.name)} ${item.name}, ${formatLength(item.pos.x, units)} from the stage wall, ${formatLength(item.pos.y, units)} from the left wall, ${formatLength(item.pos.z, units)} high. Arrow keys move it, Page Up and Page Down change its height.`,
                 }
               : { 'aria-hidden': true })}
           >
-            <title>{item.name}</title>
             {item.kind === 'instrument' ? <circle r={MARK} /> : <rect x={-MARK} y={-MARK} width={MARK * 2} height={MARK * 2} rx={item.kind === 'sub' ? 0 : 5} />}
             <text y="4" textAnchor="middle">{initials(item.name)}</text>
           </g>

@@ -16,7 +16,7 @@ const show = (problem = wave('4,0,0'), onMove = vi.fn<(v: Venue) => void>()) => 
 
 it('moves an item with the arrow keys', () => {
   const onMove = show();
-  const main = screen.getByRole('button', { name: /^Left main, 3 m from the stage wall, 1.5 m from the left wall, 2.5 m high/ });
+  const main = screen.getByRole('button', { name: /^LM Left main, 3 m from the stage wall, 1.5 m from the left wall, 2.5 m high/ });
   fireEvent.keyDown(main, { key: 'ArrowRight' });
   expect(onMove.mock.lastCall![0].speakers[0]!.pos).toEqual({ x: 3.1, y: 1.5, z: 2.5 });
   fireEvent.keyDown(main, { key: 'PageUp' });
@@ -27,7 +27,7 @@ it('stops items at the walls', () => {
   const onMove = vi.fn<(v: Venue) => void>();
   const venue = { ...demoVenue, instruments: [{ ...demoVenue.instruments[0]!, pos: { x: 0.05, y: 3, z: 1 } }] };
   render(<RoomView venue={venue} problem={undefined} units="m" onMove={onMove} />);
-  fireEvent.keyDown(screen.getByRole('button', { name: /^Bass guitar/ }), { key: 'ArrowLeft' });
+  fireEvent.keyDown(screen.getByRole('button', { name: /^BG Bass guitar/ }), { key: 'ArrowLeft' });
   expect(onMove.mock.lastCall![0].instruments[0]!.pos.x).toBe(0);
 });
 
