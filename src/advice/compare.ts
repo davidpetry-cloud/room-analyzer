@@ -1,12 +1,13 @@
 import { lowLevels } from '../acoustics/response';
 import type { Venue } from '../acoustics/types';
-import type { Units } from '../app/units';
+import { formatLength, type Units } from '../app/units';
 import type { SeatResult } from '../measure/analyze';
 import { averageLevels, GRID } from '../measure/curves';
 import { CLEAR_DB } from '../measure/heard';
 import { averageDecay, measuredFindings, type Finding, type Measurements } from './measured';
-import { LEAST_SEATS } from './peaks';
+import { isLoud, LEAST_SEATS } from './peaks';
 import { audienceCenter, fitToRoom, RANK, type Analysis, type Problem, type Severity } from './problems';
+import { usablePitches } from './usable';
 
 export type Agreement = 'Estimate' | 'Measured' | 'Possible match' | 'Confirmed by both' | 'Simulated' | 'Simulated match';
 /** How closely the predicted and measured bass follow each other, seat by seat: 1 is perfect, 0 is unrelated. */
@@ -27,6 +28,8 @@ export type PlanItem = {
  */
 export const GOOD_FIT = 0.6;
 const PLACED_SEATS = 3;
+/** Closer readings hear nearly the same bass, so together they say no more than one. */
+const APART_M = 1;
 const SAME_PITCH = 0.03;
 const FROM_HZ = 30;
 const AT_LEAST_TO_HZ = 70;
@@ -51,6 +54,10 @@ function correlation(a: readonly number[], b: readonly number[]): number {
   return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
 }
 
+/** Seats far enough from each other to count separately. */
+const spread = (seats: SeatResult[]) =>
+  seats.reduce<SeatResult[]>((kept, s) => (kept.every((k) => Math.hypot(k.position!.x - s.position!.x, k.position!.y - s.position!.y) >= APART_M) ? [...kept, s] : kept), []);
+
 export function roomFit(input: Venue, analysis: Analysis, seats: SeatResult[]): RoomFit {
   const { venue } = fitToRoom(input);
   const ofKind = (kind: 'sub' | 'main') => venue.speakers.filter((s) => s.kind === kind).map((s) => s.pos);
@@ -63,7 +70,7 @@ export function roomFit(input: Venue, analysis: Analysis, seats: SeatResult[]): 
   const heard = (s: SeatResult) => pitches.filter((i) => s.clearDb[i] >= CLEAR_DB);
   const placed = seats.filter((s) => inRoom(s, venue) && heard(s).length >= LEAST_PITCHES);
   // Seats measured with different speakers can't be pooled, so the largest group speaks for the room.
-  const group = (['both', 'left', 'right'] as const).map((o) => placed.filter((s) => s.output === o)).reduce((a, b) => (b.length > a.length ? b : a));
+  const group = (['both', 'left', 'right'] as const).map((o) => spread(placed.filter((s) => s.output === o))).reduce((a, b) => (b.length > a.length ? b : a));
   if (group.length < PLACED_SEATS) return null;
 
   const decayS = averageDecay(group, [125]) ?? averageDecay(group, [500, 1000]) ?? analysis.decay[125];
@@ -124,6 +131,25 @@ function earlyMain(venue: Venue, side: 'left' | 'right', problems: Problem[]): P
   return problems.find((p) => p.kind === 'timing' && p.itemIds[0] === early.id && p.itemIds[1] === late.id);
 }
 
+/** Whether a predicted size and a measured one tell the same story. */
+const similar = (predicted: number, measured: number) => Math.max(predicted, measured) <= 1.3 * Math.min(predicted, measured);
+const LEAST_GAP_MS = 1;
+
+/** How a prediction's size compares with the finding that matches it. */
+function sizes(problem: Problem, finding: Finding, seats: SeatResult[]): { agree: boolean; predicted: string; check: string } {
+  if (problem.kind === 'timing') {
+    const [predicted, measured] = [problem.values.delayMs, finding.delay!.ms];
+    return {
+      agree: similar(predicted, measured) || Math.abs(predicted - measured) <= LEAST_GAP_MS,
+      predicted: `${predicted.toFixed(1)} ms`,
+      check: 'Check where the speakers are on Predict, and any delay already set.',
+    };
+  }
+  const predicted = problem.values.decayS;
+  const measured = averageDecay(seats, problem.id === 'decay-bass' ? [125] : [500, 1000])!;
+  return { agree: similar(predicted, measured), predicted: `${predicted.toFixed(1)} seconds`, check: 'Check the surfaces and the audience area on Predict.' };
+}
+
 const LABEL_RANK: Record<Agreement, number> = {
   'Confirmed by both': 0, 'Simulated match': 0, 'Possible match': 1, Measured: 2, Simulated: 2, Estimate: 3,
 };
@@ -142,26 +168,45 @@ export function comparePlan(venue: Venue, analysis: Analysis, measurements: Meas
   const waves = matchBooms(analysis.problems.filter((p) => p.kind === 'standingWave'), booms);
   const delay = findings.find((f) => f.delay);
   const early = delay && earlyMain(venue, delay.delay!.side, analysis.problems);
-  const enough = (['both', 'left', 'right'] as const).some((o) => seats.filter((s) => s.output === o).length >= LEAST_SEATS);
+  const mains = (['left', 'right'] as const).map((side) => earlyMain(venue, side, analysis.problems));
+  const groups = (['both', 'left', 'right'] as const).map((o) => seats.filter((s) => s.output === o)).filter((g) => g.length >= LEAST_SEATS);
+  /** What the seats say about a predicted boom that no finding matched. */
+  const unmatched = (hz: number): string | undefined => {
+    if (!groups.length) return undefined;
+    const heard = groups.map((g) => {
+      const usable = usablePitches(g);
+      return usable ? isLoud(g.map((s) => s.levelDb), analysis.schroederHz, usable, hz) : undefined;
+    });
+    if (heard.includes(true)) return 'Your seats were loud here too, but a stronger or wider boom nearby hides the detail. Fix that first, then measure again.';
+    return heard.includes(false) ? 'No boom stood out at this pitch in the seats you measured.' : 'Your seats couldn’t hear this pitch clearly enough to judge it.';
+  };
   const decayRead = averageDecay(seats, [500, 1000]) !== undefined;
 
   const taken = new Set<Finding>();
   const items = analysis.problems.map((problem): PlanItem => {
-    const item = { id: problem.id, title: problem.title, severity: problem.severity, problem };
+    const item: Omit<PlanItem, 'label' | 'findings'> = { id: problem.id, title: problem.title, severity: problem.severity, problem };
     const own =
       problem.kind === 'standingWave' ? (waves.get(problem.id) ?? []).flatMap((b) => b.findings)
       : problem.kind === 'longDecay' ? findings.filter((f) => f.id === problem.id)
       : problem === early ? [delay!]
       : [];
     own.forEach((f) => taken.add(f));
+    if (own.length && problem.kind === 'standingWave') return { ...item, label: together, findings: own };
     if (own.length) {
-      return problem.kind === 'longDecay' && venue.knownDecayS !== undefined
-        ? { ...item, label: alone, findings: own, note: 'You typed this decay time in, so it can’t count as a prediction.' }
-        : { ...item, label: together, findings: own };
+      // The measured size is the one to believe, so it is the one in the title.
+      const measured = { id: own[0].id, title: own[0].title, findings: own };
+      if (problem.kind === 'longDecay' && venue.knownDecayS !== undefined) {
+        return { ...measured, label: alone, note: `A decay time of ${venue.knownDecayS} seconds was entered on Predict, so there is no prediction to compare this with.` };
+      }
+      const { agree, predicted, check } = sizes(problem, own[0], seats);
+      return agree
+        ? { ...item, title: measured.title, label: together, findings: own, note: `The prediction was ${predicted}.` }
+        : { ...measured, label: alone, note: `The prediction was ${predicted}, so it doesn’t confirm this. ${check}` };
     }
     const note =
       NOT_CHECKED[problem.kind] ??
-      (problem.kind === 'standingWave' && enough ? 'No boom stood out at this pitch in the seats you measured.'
+      (problem.kind === 'standingWave' ? unmatched(problem.hz!)
+      : mains.includes(problem) && pairs.some((p) => !p.timing.identical) ? 'The timing you measured doesn’t show this.'
       : problem.kind === 'longDecay' && decayRead ? 'The seats you measured don’t show this.'
       : undefined);
     return { ...item, label: 'Estimate', findings: [], ...(note && { note }) };
@@ -180,7 +225,7 @@ export function comparePlan(venue: Venue, analysis: Analysis, measurements: Meas
     notes.push('The prediction and the measurement don’t agree well. Check the room’s size, and where the speakers and seats are.');
   } else if (!fit && seats.length) {
     const speaker = venue.speakers.some((s) => s.kind !== 'monitor');
-    notes.push(`To check the prediction against your room, give at least ${PLACED_SEATS} seats a position on Measure${speaker ? '' : ', and add a subwoofer or main speaker on Predict'}.`);
+    notes.push(`To check the prediction against your room, measure at least ${PLACED_SEATS} seats with the same speakers, at least ${formatLength(APART_M, units)} apart, and give each a position on Measure${speaker ? '' : ', and add a subwoofer or main speaker on Predict'}.`);
   }
   return { items, fit, notes: [...notes, ...measuredNotes] };
 }

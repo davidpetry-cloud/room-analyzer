@@ -8,6 +8,7 @@ import { analyze } from '../../advice/problems';
 import { demoVenue } from '../../data/demoVenue';
 import { emptyVenue } from '../../data/emptyVenue';
 import type { PairResult } from '../../measure/analyze';
+import { GRID } from '../../measure/curves';
 import { REAL, seatIn } from '../../measure/seatFixture';
 import { App } from '../App';
 import { autosave, loadAutosave } from '../storage';
@@ -110,6 +111,38 @@ it('never offers a simulated decay as the real one, and says the results are sim
   expect(screen.queryByRole('button', { name: 'Use the measured time' })).toBeNull();
   expect(screen.getByText(/These measurements are simulated/)).toBeTruthy();
   expect(screen.queryByText('Confirmed by both')).toBeNull();
+});
+
+it('shows a plan for a described room, even with nothing placed in it', () => {
+  show(none, { ...emptyVenue, room: { lengthM: 20, widthM: 12, heightM: 5 } });
+  expect(screen.queryByText(/nothing to plan yet/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Print plan' })).toBeTruthy();
+  expect(document.querySelectorAll('.plan-list > li').length).toBeGreaterThan(3);
+});
+
+it('doesn’t suggest moving the subwoofer when the preview says that won’t help', () => {
+  const ringing = [0, 1, 2].map((i) => {
+    const s = seatIn(REAL, i);
+    const at = (hz: number) => 14 * Math.exp(-((Math.log2(hz / 51.5) * 24) ** 2) / 4);
+    return { ...s, levelDb: GRID.map(at), waterfall: { ...s.waterfall, db: s.waterfall.db.map((_, k) => Array(60).fill(-1 * k)) } };
+  });
+  show({ seats: ringing, pairs: [] });
+  const boom = item('Boom at 51.5 Hz');
+  expect(within(boom).getByRole('heading', { name: 'Treatment' })).toBeTruthy();
+  expect(within(boom).getByText('Not worth it here')).toBeTruthy();
+  expect(boom.textContent).not.toContain('Try moving the subwoofer first');
+});
+
+it('says what it can’t tell yet, instead of saying no settings are needed', () => {
+  const flat = seats.map((s) => ({ ...s, levelDb: GRID.map(() => 0) }));
+  const settings = () => screen.getByRole('region', { name: 'Settings to enter' }).textContent;
+  show({ seats: flat, pairs: [] });
+  expect(settings()).toContain('Your measurements don’t call for any EQ.');
+  expect(settings()).toContain('Compare timing on Measure to get a delay.');
+  cleanup();
+  show({ seats: flat.map((s, i) => ({ ...s, output: (['both', 'left', 'right'] as const)[i] })), pairs: [{ ...pair, timing: { ...pair.timing, offsetMs: 0 } }] });
+  expect(settings()).toContain('Measure at least three seats with the same speakers to get EQ settings.');
+  expect(settings()).toContain('Your measurements don’t call for a delay.');
 });
 
 it('tells an empty project where to start', () => {

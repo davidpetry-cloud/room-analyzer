@@ -21,6 +21,8 @@ export type Finding = {
   title: string;
   why: string;
   action: string;
+  /** Something free to try before it, unless the prediction says it won't help. */
+  first?: string;
   limits: string;
   safety: string[];
   /** The cut, and the speakers it was measured from. */
@@ -133,8 +135,9 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): { d
         why: `This pitch takes about ${ring.toFixed(1)} seconds to die away. The rest of the sound takes about ${midS.toFixed(1)}.`,
         action:
           eq.hz < BASS_TRAPS_TO_HZ
-            ? `Fit bass traps tuned to about ${pitch} where the boom is loudest, usually against walls and in corners. Try moving the subwoofer first, because that is free.`
+            ? `Fit bass traps tuned to about ${pitch} where the boom is loudest, usually against walls and in corners.`
             : 'Cover hard, facing walls with thick absorbent panels.',
+        ...(eq.hz < BASS_TRAPS_TO_HZ && { first: 'Try moving the subwoofer first, because that is free.' }),
         limits: eq.hz < BASS_TRAPS_TO_HZ ? 'Thin foam won’t help at this pitch.' : 'Measure again after each change.',
         safety: TREATMENT_SAFETY,
       });

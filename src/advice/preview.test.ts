@@ -105,6 +105,21 @@ describe('delay', () => {
   });
 });
 
+it('stays quick in a tiny, ringing room, and leaves high pitches out', () => {
+  const sub = demoVenue.speakers.find((s) => s.kind === 'sub')!;
+  const venue: Venue = {
+    ...demoVenue, room: { lengthM: 2, widthM: 2, heightM: 2.2 }, knownDecayS: 3,
+    stage: { x0: 0, x1: 0.5, y0: 0, y1: 2, heightM: 0.2 }, audience: { ...demoVenue.audience, x0: 0.6, x1: 1.9, y0: 0.1, y1: 1.9 },
+    speakers: [{ ...sub, id: 'a', pos: { x: 0.4, y: 0.5, z: 0.3 } }, { ...sub, id: 'b', pos: { x: 0.4, y: 1.5, z: 0.3 } }],
+  };
+  const analysis = analyze(venue);
+  const start = performance.now();
+  const all = analysis.problems.flatMap((problem) => fixesFor(problem, venue, analysis).map((fix) => ({ problem, result: previewFix(fix, problem, venue, analysis) })));
+  expect(performance.now() - start).toBeLessThan(2500);
+  for (const { problem, result } of all) if (result.kind === 'bass') expect(problem.hz).toBeLessThanOrEqual(300);
+  expect(all.some(({ result }) => /above 300 Hz/.test(result.summary))).toBe(true);
+});
+
 it('always gives every suggested fix a preview or a reason', () => {
   const venues: Venue[] = [demoVenue, { ...demoVenue, knownDecayS: 2 }, { ...demoVenue, speakers: [] }];
   for (const venue of venues) {

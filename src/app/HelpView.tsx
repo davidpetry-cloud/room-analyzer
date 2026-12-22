@@ -14,7 +14,7 @@ const MEASURE = [
   ['Read what to fix.', 'Make one change at a time, then measure again to see if it helped.'],
 ];
 const PLAN = [
-  ['Place your seats.', 'On Measure, add how far each seat is from the stage wall and the left wall. With three or more, the app can check its prediction against your room.'],
+  ['Place your seats.', 'On Measure, add how far each seat is from the stage wall and the left wall. With three or more, at least 3.3 ft (1 m) apart, the app can check its prediction against your room.'],
   ['Open Fix.', 'It lists every problem, best supported first. Confirmed by both means the prediction and your measurements agree.'],
   ['Look at the previews.', 'Each one estimates what a change would do before you buy or move anything, and says so when it wouldn’t help.'],
 ];

@@ -110,16 +110,24 @@ function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): F
   };
 }
 
+/** The last answer for each analysis, because every boom on the Fix page asks for the same one. */
+const lastPeaks = new WeakMap<Analysis, { from: string; peaks: Map<string, number> }>();
+
 /** How far each standing wave rises above the average level in the middle of the audience, in dB. */
 function wavePeaks(venue: Venue, analysis: Analysis): Map<string, number> {
   const source = bassSource(venue);
   const waves = analysis.problems.filter((p) => p.kind === 'standingWave');
   if (!source || !waves.length) return new Map();
+  const from = JSON.stringify([venue.room, venue.audience, source.pos]);
+  const last = lastPeaks.get(analysis);
+  if (last?.from === from) return last.peaks;
   const top = Math.max(analysis.schroederHz, ...waves.map((p) => p.hz! + 5));
   const response = lowResponse(venue.room, analysis.c, analysis.decay[125], source.pos, audienceCenter(venue), top);
-  return new Map(
+  const peaks = new Map(
     waves.map((p) => [p.id, Math.max(...response.filter((r) => Math.abs(r.hz - p.hz!) <= 1).map((r) => r.db))]),
   );
+  lastPeaks.set(analysis, { from, peaks });
+  return peaks;
 }
 
 function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, units: Units): Fix[] {

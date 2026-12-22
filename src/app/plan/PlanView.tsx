@@ -4,7 +4,9 @@ import { comparePlan, GOOD_FIT, type PlanItem } from '../../advice/compare';
 import { fixesFor, type Fix, type FixKind } from '../../advice/fixes';
 import { averageDecay, type Finding, type Measurements } from '../../advice/measured';
 import { previewCuts, previewDelay, previewFix, type Preview } from '../../advice/preview';
+import { LEAST_SEATS } from '../../advice/peaks';
 import type { Analysis } from '../../advice/problems';
+import { emptyVenue } from '../../data/emptyVenue';
 import { averageLevels, GRID, median } from '../../measure/curves';
 import type { Output } from '../../measure/types';
 import { FIX_NAMES } from '../FixPanel';
@@ -27,6 +29,12 @@ type Props = {
 const COVERS: Record<Finding['verdict'], FixKind[]> = { Treatment: ['materials'], Delay: ['delay'], EQ: ['eq'], 'Leave alone': [] };
 type Step = { fix: Fix; preview: Preview; helps: boolean };
 type Entry = PlanItem & { steps: Step[] };
+
+/** Compares two venues by value. A missing field and an undefined one are the same. */
+const same = (a: unknown, b: unknown): boolean =>
+  a && b && typeof a === 'object' && typeof b === 'object'
+    ? [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+    : a === b;
 
 export function PlanView({ venue, analysis, measurements, units, onDecay }: Props) {
   const { seats, pairs } = measurements;
@@ -67,7 +75,7 @@ export function PlanView({ venue, analysis, measurements, units, onDecay }: Prop
   }, []);
 
   const simulated = [...seats, ...pairs].some((m) => m.source === 'simulated');
-  const nothingYet = !seats.length && !pairs.length && !venue.speakers.length && !venue.instruments.length;
+  const nothingYet = !seats.length && !pairs.length && same({ ...venue, name: '' }, { ...emptyVenue, name: '' });
   const minor = entries.filter((e) => e.label === 'Estimate' && e.severity === 'Low');
   const alone = entries.filter((e) => !e.steps.length && e.findings.every((f) => f.verdict === 'Leave alone') && e.findings.length > 0);
   const main = entries.filter((e) => !minor.includes(e) && !alone.includes(e));
@@ -125,6 +133,7 @@ function Item({ entry, measurements }: ItemProps) {
   const { label, title, severity, findings, steps, note, problem } = entry;
   const first = steps[0]?.helps || !findings.length ? 1 : 0;
   const more = steps.slice(first);
+  const moving = !problem || steps.some((s) => s.fix.kind === 'placement' && s.helps);
   return (
     <li>
       <h3>{title}</h3>
@@ -132,14 +141,14 @@ function Item({ entry, measurements }: ItemProps) {
         <span className={label === 'Confirmed by both' ? 'agreement strong' : 'agreement'}>{label}</span>
         {severity && <SeverityMark severity={severity} />}
       </p>
-      {problem && <p>{problem.cause}</p>}
+      {problem && (problem.kind === 'standingWave' || !findings.length) && <p>{problem.cause}</p>}
       {note && <p className="limits">{note}</p>}
       <div className="steps-to-take">
         {findings.map((f) => (
           <div key={f.id}>
             <h4>{f.verdict}</h4>
-            <p className="action">{f.action}</p>
-            {!problem && <p>{f.why}</p>}
+            <p className="action">{f.action}{moving && f.first && ` ${f.first}`}</p>
+            {problem?.kind !== 'standingWave' && <p>{f.why}</p>}
             <p className="limits">{f.limits}</p>
             <Safety lines={f.safety} />
             {f.delay && <DelayPreview measurements={measurements} delay={f.delay} />}
@@ -191,16 +200,21 @@ function Settings({ entries, measurements }: { entries: Entry[]; measurements: M
   const findings = entries.flatMap((e) => e.findings);
   const cuts = findings.filter((f) => f.eq).sort((a, b) => a.eq!.hz - b.eq!.hz);
   const delays = findings.filter((f) => f.delay);
+  const enough = (Object.keys(OUTPUTS) as Output[]).some((o) => measurements.seats.filter((s) => s.output === o).length >= LEAST_SEATS);
+  const noCuts = enough ? 'Your measurements don’t call for any EQ.' : 'Measure at least three seats with the same speakers to get EQ settings.';
+  const noDelay = measurements.pairs.some((p) => !p.timing.identical) ? 'Your measurements don’t call for a delay.' : 'Compare timing on Measure to get a delay.';
   const outputs = (Object.keys(OUTPUTS) as Output[]).filter((o) => cuts.some((f) => f.output === o));
   return (
     <section className="panel" aria-labelledby="plan-settings">
       <h2 id="plan-settings">Settings to enter</h2>
       {!cuts.length && !delays.length ? (
-        <p>{measurements.seats.length >= 3 ? 'Your measurements don’t call for any EQ or delay.' : 'Measure at least three seats to get EQ settings, and compare timing to get a delay. A prediction isn’t precise enough for either.'}</p>
+        <p>{`${noCuts} ${noDelay} A prediction isn’t precise enough for either.`}</p>
       ) : (
         <>
           <dl className="settings-list">
             {delays.map((f) => <div key={f.id}><dt>Delay</dt><dd>{`Add ${f.delay!.ms} ms to the ${f.delay!.side} speaker`}</dd></div>)}
+            {!delays.length && <div><dt>Delay</dt><dd className="plain-text">{noDelay}</dd></div>}
+            {!cuts.length && <div><dt>EQ</dt><dd className="plain-text">{noCuts}</dd></div>}
             {cuts.map((f) => <div key={f.id}><dt>{`EQ, ${OUTPUTS[f.output!].toLowerCase()}`}</dt><dd>{`Cut ${Math.abs(f.eq!.gainDb).toFixed(1)} dB at ${f.eq!.hz} Hz with a Q of ${f.eq!.q}`}</dd></div>)}
           </dl>
           {cuts.length > 0 && <p className="limits">Treat the room and move speakers first, then measure again. The cuts may change.</p>}

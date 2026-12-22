@@ -48,7 +48,7 @@ Open **Fix** to see one plan, with the best supported problems first. Each one s
 - **Estimate:** predicted only
 - **Measured:** found by the microphone only
 - **Possible match:** both point to it, but the app can't check how well the prediction fits your room, or the fit is poor
-- **Confirmed by both:** both point to it, and the prediction fits your room at three or more seats
+- **Confirmed by both:** both point to it, and the prediction fits your room at three or more seats, each at least 1 m (3.3 ft) apart
 
 To let the app check that fit, add each seat's distance from the stage wall and the left wall on **Measure**.
 

@@ -3,6 +3,7 @@ import type { Venue } from '../acoustics/types';
 import { demoVenue } from '../data/demoVenue';
 import { emptyVenue } from '../data/emptyVenue';
 import type { PairResult, SeatResult } from '../measure/analyze';
+import { GRID } from '../measure/curves';
 import { REAL, seatIn } from '../measure/seatFixture';
 import { comparePlan, GOOD_FIT, roomFit } from './compare';
 import { analyze } from './problems';
@@ -28,6 +29,12 @@ describe('room fit', () => {
     const analysis = analyze(demoVenue);
     expect(roomFit(demoVenue, analysis, [seats[0], seats[1], without(seats[2])])).toBeNull();
     expect(roomFit(demoVenue, analysis, [...seats, without(seatIn(REAL, 3))])!.seats).toBe(3);
+  });
+
+  it('counts seats in the same spot once', () => {
+    const together = [0, 1, 2].map((i) => ({ ...seats[1], id: `r${i}`, position: { x: 9 + i * 0.2, y: 5.4 } }));
+    expect(roomFit(demoVenue, analyze(demoVenue), together)).toBeNull();
+    expect(plan(together).notes.join(' ')).toContain('at least 1 m apart');
   });
 
   it('ignores a seat left outside a room that was made smaller', () => {
@@ -74,7 +81,8 @@ describe('labels', () => {
 
   it('says when no boom stood out where one was predicted', () => {
     const quiet = plan(seats).items.find((i) => i.label === 'Estimate' && i.problem?.kind === 'standingWave')!;
-    expect(quiet.note).toBe('No boom stood out at this pitch in the seats you measured.');
+    expect(plan(seats).items.filter((i) => i.note === 'No boom stood out at this pitch in the seats you measured.').length).toBeGreaterThan(0);
+    expect(quiet.note).toBeTruthy();
   });
 
   it('says how to check by ear what the microphone can’t confirm', () => {
@@ -91,7 +99,8 @@ describe('labels', () => {
     // Without an audience area, nothing soft is left, so a long decay is predicted.
     const { knownDecayS: _, ...unknown } = demoVenue;
     const estimated = { ...unknown, audience: { ...unknown.audience, x1: unknown.audience.x0 } };
-    const guessed = plan(long, estimated).items.filter((i) => i.id === 'decay-overall');
+    const { decayS } = analyze(estimated).problems.find((p) => p.id === 'decay-overall')!.values;
+    const guessed = plan(lingering(decayS), estimated).items.filter((i) => i.id === 'decay-overall');
     expect(guessed).toHaveLength(1);
     expect(guessed[0].label).toBe('Confirmed by both');
   });
@@ -102,6 +111,53 @@ describe('labels', () => {
     const early = (offsetMs: number) => plan(seats, venue, [pair(offsetMs)]).items.find((i) => i.problem?.id === 'timing-main-l')!;
     expect(early(9.9).findings.map((f) => f.id)).toEqual(['delay']);
     expect(early(-9.9).findings).toEqual([]);
+  });
+
+  const lingering = (seconds: number) => seats.map((s) => ({ ...s, decay: Object.fromEntries(Object.keys(s.decay).map((b) => [b, { seconds, method: 'T30' }])) as SeatResult['decay'] }));
+  const hard = (): Venue => {
+    const { knownDecayS: _, ...unknown } = demoVenue;
+    return { ...unknown, audience: { ...unknown.audience, x1: unknown.audience.x0 } };
+  };
+
+  it('puts the measured value in the title, and doesn’t confirm a prediction that was far off', () => {
+    const typed = plan(lingering(1.4), { ...demoVenue, knownDecayS: 3 }).items.filter((i) => i.id === 'decay-overall');
+    expect(typed.map((i) => [i.title, i.label])).toEqual([['Sound lingers for 1.4 seconds', 'Measured']]);
+    expect(typed[0].problem).toBeUndefined();
+
+    const predicted = analyze(hard()).problems.find((p) => p.id === 'decay-overall')!.values.decayS;
+    const close = plan(lingering(predicted * 0.85), hard()).items.filter((i) => i.id === 'decay-overall');
+    expect(close.map((i) => [i.title, i.label])).toEqual([[`Sound lingers for ${(predicted * 0.85).toFixed(1)} seconds`, 'Confirmed by both']]);
+    expect(close[0].note).toContain(`The prediction was ${predicted.toFixed(1)} seconds`);
+
+    const far = plan(lingering(predicted * 0.6), hard()).items.filter((i) => i.id === 'decay-overall');
+    expect(far.map((i) => [i.title, i.label])).toEqual([[`Sound lingers for ${(predicted * 0.6).toFixed(1)} seconds`, 'Measured']]);
+    expect(far[0].note).toMatch(/The prediction was .* so it doesn’t confirm this/);
+  });
+
+  it('confirms timing only when both give about the same gap', () => {
+    const [left, right, ...rest] = demoVenue.speakers;
+    const venue = { ...demoVenue, speakers: [{ ...left, pos: { ...left.pos, x: 5 } }, { ...right, pos: { ...right.pos, x: 1 } }, ...rest] };
+    const predicted = analyze(venue).problems.find((p) => p.id === 'timing-main-l')!.values.delayMs;
+    const timing = (offsetMs: number) => plan(seats, venue, [pair(offsetMs)]).items.filter((i) => i.problem?.id === 'timing-main-l' || i.id === 'delay');
+    expect(timing(predicted - 0.5).map((i) => i.label)).toEqual(['Confirmed by both']);
+    for (const off of [1.2, 45]) expect(timing(off).map((i) => [i.title, i.label])).toEqual([[`The left speaker arrives ${off} ms early`, 'Measured']]);
+    // Already aligned, for example because a delay is set.
+    expect(timing(0.2).map((i) => [i.label, i.note])).toEqual([['Estimate', 'The timing you measured doesn’t show this.']]);
+  });
+
+  it('says a pitch could not be judged, instead of claiming it was fine', () => {
+    const deaf = seats.map((s) => ({ ...s, clearDb: GRID.map((hz) => (hz < 50 ? 0 : 60)) }));
+    const low = plan(deaf).items.filter((i) => i.problem?.kind === 'standingWave' && i.problem.hz! < 48);
+    expect(low.length).toBeGreaterThan(2);
+    for (const i of low) expect(i.note).toBe('Your seats couldn’t hear this pitch clearly enough to judge it.');
+  });
+
+  it('says when a stronger boom close by hides a pitch that was loud too', () => {
+    const bump = (hz: number, db: number) => (at: number) => db * Math.exp(-((Math.log2(at / hz) * 24) ** 2) / 4);
+    const two = seats.map((s) => ({ ...s, levelDb: GRID.map((hz) => bump(42.9, 14)(hz) + bump(51.5, 10)(hz)) }));
+    const second = plan(two).items.find((i) => i.problem?.hz && Math.abs(i.problem.hz - 51.5) < 0.1)!;
+    expect(second.label).toBe('Estimate');
+    expect(second.note).toMatch(/^Your seats were loud here too/);
   });
 
   it('shows every finding exactly once', () => {

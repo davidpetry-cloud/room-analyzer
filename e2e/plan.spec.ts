@@ -49,6 +49,14 @@ test('prints in light colors with everything open and no controls', async ({ pag
   await expect(page.locator('main details[open]')).toHaveCount(0);
 });
 
+test('prints the name of every problem on Predict', async ({ page }) => {
+  await page.goto('/');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.problem > button').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Boom at 42.9 Hz' })).toBeVisible();
+  await expect(page.locator('.listen:visible, .quiet:visible, nav:visible')).toHaveCount(0);
+});
+
 test('makes a PDF short enough to carry', async ({ page }) => {
   await openPlan(page);
   const pdf = (await page.pdf({ format: 'Letter' })).toString('latin1');

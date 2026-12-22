@@ -1,7 +1,7 @@
 import { mapBands, SURFACES, surfaceAlpha, volumeM3 } from '../acoustics/decay';
 import { peakGainDb, type PeakFilter } from '../acoustics/eq';
 import { delayMs, distance } from '../acoustics/paths';
-import { lowLevels, type Point } from '../acoustics/response';
+import { lowLevelsAt, type Point } from '../acoustics/response';
 import type { BandValues, Vec3, Venue } from '../acoustics/types';
 import { formatLength, type Units } from '../app/units';
 import { MATERIALS } from '../data/materials';
@@ -35,23 +35,34 @@ export function previewCuts(levelDb: readonly number[], cuts: PeakFilter[]): num
 
 /** Bass averaged by power over the audience, from every subwoofer or, without one, every main. */
 function audienceBass(venue: Venue, analysis: Analysis, sources: Vec3[], maxHz: number): Point[] {
-  const seats = audienceGrid(venue).map((seat) => lowLevels(venue.room, analysis.c, analysis.decay[125], sources, seat, maxHz));
+  const seats = lowLevelsAt(venue.room, analysis.c, analysis.decay[125], sources, audienceGrid(venue), maxHz);
   return seats[0].map(({ hz }, i) => ({ hz, db: 10 * Math.log10(seats.reduce((sum, s) => sum + 10 ** (s[i].db / 10), 0) / seats.length) }));
 }
 
 const levelAt = (points: Point[], hz: number) => Math.max(...points.filter((p) => Math.abs(p.hz - hz) <= 1).map((p) => p.db));
 
-/** Bass as things stand, worked out once per analysis. An analysis belongs to one venue. */
-const current = new WeakMap<Analysis, Point[]>();
+/** Bass for each set of speaker positions, kept with the analysis. An analysis belongs to one venue. */
+const worked = new WeakMap<Analysis, Map<string, Point[]>>();
+function bassWith(venue: Venue, analysis: Analysis, sources: Vec3[], maxHz: number): Point[] {
+  const known = worked.get(analysis) ?? new Map<string, Point[]>();
+  worked.set(analysis, known);
+  const key = JSON.stringify(sources);
+  const points = known.get(key) ?? audienceBass(venue, analysis, sources, maxHz);
+  known.set(key, points);
+  return points;
+}
+
+/** The Predict graph stops here too. Above it, small rooms have too many standing waves to tell apart. */
+const MOST_HZ = 300;
 
 function bassPreview(fix: Fix, problem: Problem, venue: Venue, analysis: Analysis, units: Units): Preview {
   const hz = problem.hz!;
   const subs = venue.speakers.filter((s) => s.kind === 'sub');
   const playing = subs.length ? subs : venue.speakers.filter((s) => s.kind === 'main');
   if (!playing.length) return none('Add a subwoofer or main speaker to see what this should do.');
-  const maxHz = Math.max(analysis.schroederHz, 70, ...analysis.problems.flatMap((p) => (p.kind === 'standingWave' ? [p.hz! + 5] : [])));
-  const raw = current.get(analysis) ?? audienceBass(venue, analysis, playing.map((s) => s.pos), maxHz);
-  current.set(analysis, raw);
+  if (hz > MOST_HZ) return none(`There is no preview above ${MOST_HZ} Hz, because too many standing waves overlap there. Measure before and after instead.`);
+  const maxHz = Math.min(MOST_HZ + 5, Math.max(analysis.schroederHz, 70, ...analysis.problems.flatMap((p) => (p.kind === 'standingWave' ? [p.hz! + 5] : []))));
+  const raw = bassWith(venue, analysis, playing.map((s) => s.pos), maxHz);
   const average = raw.reduce((sum, p) => sum + p.db, 0) / raw.length;
   const level = (points: Point[]) => points.map((p) => ({ hz: p.hz, db: p.db - average }));
   const before = level(raw);
@@ -69,13 +80,13 @@ function bassPreview(fix: Fix, problem: Problem, venue: Venue, analysis: Analysi
 
   const { axis, toM, speakerIds } = fix.move!;
   const moved = playing.map((s) => (speakerIds.includes(s.id) ? { ...s.pos, [axis]: toM } : s.pos));
-  const after = level(audienceBass(venue, analysis, moved, maxHz));
+  const after = level(bassWith(venue, analysis, moved, maxHz));
   const changeDb = levelAt(after, hz) - levelAt(before, hz);
   const change = Math.abs(changeDb) <= NO_CHANGE_DB
     ? `there should be no real difference at ${pitch} for the audience. Try another fix first.`
     : `${pitch} should be about ${Math.abs(changeDb).toFixed(0)} dB ${changeDb < 0 ? 'quieter' : 'louder'}, averaged over the audience.${changeDb > 0 ? ' Leave them where they are, or try another spot.' : ''}`;
   const worst = analysis.problems
-    .filter((p) => p.kind === 'standingWave' && p !== problem && p.hz! <= maxHz)
+    .filter((p) => p.kind === 'standingWave' && p !== problem && p.hz! <= MOST_HZ)
     .map((p) => ({ hz: p.hz!, db: levelAt(after, p.hz!) - levelAt(before, p.hz!) }))
     .reduce((a, b) => (b.db > a.db ? b : a), { hz: 0, db: 0 });
   const tradeOff = worst.db >= NOTICEABLE_DB ? ` It would also make ${worst.hz.toFixed(1)} Hz about ${worst.db.toFixed(0)} dB louder.` : '';

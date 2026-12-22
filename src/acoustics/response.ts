@@ -11,28 +11,39 @@ const STEP_HZ = 0.25;
  * same room and number of sources can be compared.
  */
 export function lowLevels(room: Room, c: number, decayS: number, sources: readonly Vec3[], listener: Vec3, maxHz: number): Point[] {
+  return lowLevelsAt(room, c, decayS, sources, [listener], maxHz)[0];
+}
+
+/** `lowLevels` at many points. Each wave's shape over pitch is the same everywhere, so it is worked out once. */
+export function lowLevelsAt(room: Room, c: number, decayS: number, sources: readonly Vec3[], listeners: readonly Vec3[], maxHz: number): Point[][] {
   const modes = roomModes(room, c, 1.5 * maxHz).map((m) => ({
     square: m.hz ** 2,
     width: 2.2 / decayS, // fn / Q
-    weight:
-      2 ** m.n.filter((n) => n > 0).length * sources.reduce((sum, p) => sum + signedPressure(m.n, room, p), 0) * signedPressure(m.n, room, listener),
+    weights: listeners.map((at) => 2 ** m.n.filter((n) => n > 0).length * sources.reduce((sum, p) => sum + signedPressure(m.n, room, p), 0) * signedPressure(m.n, room, at)),
   }));
-  modes.push({ square: 0, width: 0, weight: sources.length });
+  modes.push({ square: 0, width: 0, weights: listeners.map(() => sources.length) });
 
   const steps = Math.max(0, Math.floor((maxHz - 20) / STEP_HZ));
-  return Array.from({ length: steps + 1 }, (_, i) => {
+  const result: Point[][] = listeners.map(() => []);
+  const re = new Float64Array(listeners.length);
+  const im = new Float64Array(listeners.length);
+  for (let i = 0; i <= steps; i++) {
     const hz = 20 + i * STEP_HZ;
-    let re = 0;
-    let im = 0;
-    for (const { square, width, weight } of modes) {
+    re.fill(0);
+    im.fill(0);
+    for (const { square, width, weights } of modes) {
       const x = square - hz * hz;
       const y = hz * width;
       const d = x * x + y * y;
-      re += (weight * x) / d;
-      im -= (weight * y) / d;
+      const [across, along] = [x / d, y / d];
+      for (let k = 0; k < weights.length; k++) {
+        re[k] += weights[k] * across;
+        im[k] -= weights[k] * along;
+      }
     }
-    return { hz, db: 10 * Math.log10(re * re + im * im + 1e-30) };
-  });
+    result.forEach((points, k) => points.push({ hz, db: 10 * Math.log10(re[k] * re[k] + im[k] * im[k] + 1e-30) }));
+  }
+  return result;
 }
 
 /** The same prediction for one source, with average power at 0 dB. */

@@ -26,7 +26,7 @@ Run all three checks before calling a change done. `/check` does this.
 - **Honest advice:** predictions are labeled estimates. EQ only cuts, never boosts, with at most six cuts. Canceled pitches are never EQ'd. Anything hung overhead mentions a qualified rigger.
 - **Microphone and sound:** the microphone turns on only from a button press and turns off when the view closes. Never save, export or log audio. Sweeps start at -40 dBFS, only the user raises the level, and Stop and Escape always work.
 - **Measured advice:** EQ needs at least 3 seats measured with the same speakers. Never average simulated and real results. The live view never suggests EQ.
-- **Compared advice:** say "Confirmed by both" only with at least 3 placed seats and a room fit of 0.6 or more. Every preview is an estimate, and it says so when a change wouldn't help. Bass traps and angled panels get no numbers.
+- **Compared advice:** say "Confirmed by both" only with at least 3 placed seats, 1 m or more apart, a predicted size close to the measured one, and a room fit of 0.6 or more. Every preview is an estimate, and it says so when a change wouldn't help. Bass traps and angled panels get no numbers.
 - **Accessibility:** WCAG 2.2 AA. Everything works by keyboard, color is never the only signal, and it stays usable at 360 px wide.
 - **Tests first:** write a failing test before changing behavior.
 - **Wording:** American English spelling, plain language, sentence case, no jargon without an explanation.
