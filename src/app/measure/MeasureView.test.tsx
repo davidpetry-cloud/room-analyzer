@@ -11,6 +11,7 @@ import { demoVenue } from '../../data/demoVenue';
 import { WATERFALL_HZ } from '../../measure/curves';
 import type { SeatResult } from '../../measure/analyze';
 import { App } from '../App';
+import { exportProject } from '../storage';
 import { MeasureView } from './MeasureView';
 import { MESSAGES } from './messages';
 
@@ -24,6 +25,8 @@ const seat = (id: string, name: string): SeatResult => ({
   waterfall: { stepMs: 50, hz: WATERFALL_HZ, db: Array.from({ length: 16 }, (_, k) => Array(60).fill(-3 * k)) },
   decay: { 125: null, 250: null, 500: { seconds: 1, method: 'T30' }, 1000: { seconds: 1, method: 'T30' }, 2000: null, 4000: null },
 });
+
+const sample: Measurements = { seats: [{ ...seat('x', 'Sample seat'), source: 'simulated' }], pairs: [] };
 
 const track = Object.assign(new EventTarget(), { label: 'USB mic' });
 const mic = {
@@ -44,6 +47,7 @@ beforeEach(() => {
   vi.mocked(session.playAndRecord).mockImplementation(() => ({ result: new Promise((r) => (endRun = r)), stop: stopRun }));
   vi.mocked(session.playCheck).mockResolvedValue(undefined);
   vi.mocked(analysis.analyzeSeatInWorker).mockImplementation(async (_r, _t, o) => ({ ok: true, seat: seat(o.id, o.name) }));
+  vi.mocked(analysis.sampleInWorker).mockResolvedValue(sample);
   vi.mocked(analysis.analyzePairInWorker).mockImplementation(async (_r, _t, o) => ({
     ok: true, pair: { ...o, timing: { ok: true, offsetMs: 9.9, driftPpm: 10, identical: false } },
   }));
@@ -52,7 +56,7 @@ afterEach(cleanup);
 
 function Page({ start = NO_MEASUREMENTS }: { start?: Measurements }) {
   const [measurements, setMeasurements] = useState(start);
-  return <MeasureView venue={demoVenue} units="m" measurements={measurements} onChange={setMeasurements} />;
+  return <MeasureView venue={demoVenue} units="m" measurements={measurements} onChange={setMeasurements} onSample={setMeasurements} />;
 }
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 async function ready(start?: Measurements) {
@@ -242,4 +246,26 @@ it('switches between Predict and Measure', async () => {
   expect(within(nav).getByRole('link', { name: 'Measure' }).getAttribute('aria-current')).toBe('page');
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Set up' }));
   expect(screen.queryByRole('heading', { name: 'Room plan' })).toBeNull();
+});
+
+it('loads sample measurements, with a way back to your own', async () => {
+  const user = userEvent.setup();
+  localStorage.setItem('room-analyzer.project', exportProject({ venue: demoVenue, measurements: { seats: [seat('a', 'Bar')], pairs: [] } }));
+  location.hash = '#measure';
+  render(<App />);
+  await user.click(button('Load sample measurements'));
+  expect(await screen.findByRole('heading', { name: 'Sample seat' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Bar' })).toBeNull();
+  expect(screen.getAllByText(/^Simulated\./).length).toBeGreaterThan(0);
+  await user.click(button('Go back to your measurements'));
+  expect(screen.getByRole('heading', { name: 'Bar' })).toBeTruthy();
+});
+
+it('never mixes sample and real measurements', async () => {
+  const { user } = await ready(sample);
+  await user.click(button('Measure this seat'));
+  await finish(recorded);
+  const list = screen.getByRole('list', { name: 'Measured seats' });
+  expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  expect(within(list).queryByText('Sample seat')).toBeNull();
 });

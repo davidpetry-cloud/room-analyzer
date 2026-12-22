@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { decayTimes } from '../../acoustics/decay';
 import type { Venue } from '../../acoustics/types';
 import type { Measurements } from '../../advice/measured';
-import { analyzePairInWorker, analyzeSeatInWorker } from '../../audio/analysis';
+import { analyzePairInWorker, analyzeSeatInWorker, sampleInWorker } from '../../audio/analysis';
 import { listMicrophones, openMicrophone, type Microphone } from '../../audio/microphone';
 import { playAndRecord, playCheck, type RunResult } from '../../audio/session';
 import { parseCalibration, type Calibration } from '../../measure/calibration';
@@ -21,7 +21,13 @@ const LARGEST_FILE = 1_000_000;
 const put = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item];
 
-export function useMeasuring(venue: Venue, onChange: Update) {
+/** Real and simulated results are never averaged together. */
+const realOnly = (m: Measurements): Measurements => ({
+  seats: m.seats.filter((s) => s.source === 'measured'),
+  pairs: m.pairs.filter((p) => p.source === 'measured'),
+});
+
+export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: Measurements) => void) {
   const [mic, setMic] = useState<Microphone | null>(null);
   const [microphones, setMicrophones] = useState<{ id: string; label: string }[]>([]);
   const [level, setLevel] = useState(0);
@@ -130,7 +136,7 @@ export function useMeasuring(venue: Venue, onChange: Update) {
       false,
       ({ recording, timeline }) =>
         analyzeSeatInWorker(recording, timeline, { ...seat, source: 'measured', ...(calibration ? { calibration } : {}) }),
-      ({ seat: result }) => onChange((m) => ({ ...m, seats: put(m.seats, result) })),
+      ({ seat: result }) => onChange((m) => ({ ...realOnly(m), seats: put(realOnly(m).seats, result) })),
       `${seat.name} is measured.`,
     );
   };
@@ -140,9 +146,29 @@ export function useMeasuring(venue: Venue, onChange: Update) {
       (sampleRate) => pairTimeline(sampleRate, LEVELS_DBFS[level]),
       true,
       ({ recording, timeline }) => analyzePairInWorker(recording, timeline, { ...seat, source: 'measured' }),
-      ({ pair }) => onChange((m) => ({ ...m, pairs: put(m.pairs, pair) })),
+      ({ pair }) => onChange((m) => ({ ...realOnly(m), pairs: put(realOnly(m).pairs, pair) })),
       `Timing at ${seat.name} is measured.`,
     );
+
+  const loadSample = async () => {
+    if (cancel.current) return;
+    let cancelled = false;
+    cancel.current = () => {
+      cancelled = true;
+      cancel.current = null;
+      if (!alive.current) return;
+      setRunning(null);
+      setMessage({ kind: 'info', text: 'Stopped. Nothing was changed.' });
+    };
+    setMessage(null);
+    setRunning({ what: 'Preparing sample measurements', share: 1, working: true });
+    const sample = await sampleInWorker().catch(() => null);
+    if (cancelled) return;
+    cancel.current = null;
+    setRunning(null);
+    if (sample) onSample(sample);
+    else fail('The sample measurements couldn’t be prepared. Reload the page, then try again.');
+  };
 
   const [checking, setChecking] = useState(false);
   const playSide = async (side: Side) => {
@@ -153,7 +179,7 @@ export function useMeasuring(venue: Venue, onChange: Update) {
   };
 
   return {
-    checking, playSide, clearMessage: () => setMessage(null),
+    checking, playSide, loadSample, clearMessage: () => setMessage(null),
     mic, microphones, level, calibration, running, message,
     setLevel, turnOn, turnOff, loadCalibration, clearCalibration: () => setCalibration(null), measureSeat, measurePair,
     stop: () => cancel.current?.(),

@@ -1,4 +1,5 @@
 import type { analyzePair, analyzeSeat } from '../measure/analyze';
+import type { Measurements } from '../advice/measured';
 import type { Job } from './analysis.worker';
 
 /** Runs the math away from the page, so the page stays responsive. */
@@ -13,3 +14,4 @@ function work<T>(job: Job): Promise<T> {
 
 export const analyzeSeatInWorker = (...input: Parameters<typeof analyzeSeat>) => work<ReturnType<typeof analyzeSeat>>({ kind: 'seat', input });
 export const analyzePairInWorker = (...input: Parameters<typeof analyzePair>) => work<ReturnType<typeof analyzePair>>({ kind: 'pair', input });
+export const sampleInWorker = () => work<Measurements>({ kind: 'sample' });

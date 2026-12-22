@@ -54,11 +54,21 @@ test.describe('measuring a simulated room', () => {
 
 for (const [name, colorScheme, width] of [['light', 'light', 1280], ['dark', 'dark', 1280], ['a phone width', 'light', 360]] as const) {
   test(`the Measure view passes accessibility checks in ${name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.emulateMedia({ colorScheme });
     await page.setViewportSize({ width, height: 800 });
     await simulateRoom(page, { delayMs: 10 }, { delayMs: 10 });
-    await start(page);
+    await page.goto('/#measure');
+    await page.getByRole('button', { name: 'Load sample measurements' }).click();
+    await expect(page.getByRole('heading', { name: 'The left speaker arrives 9.9 ms early' })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('heading', { name: 'Set up' })).toBeFocused();
+    await page.getByRole('button', { name: 'Turn on microphone' }).click();
+    await page.getByRole('button', { name: 'Start live view' }).click();
+    await expect(page.getByRole('group', { name: 'What the microphone hears now' })).toBeVisible();
+    for (const table of await page.getByText('Show as a table').all()) await table.click();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
   });
 }

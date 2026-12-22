@@ -4,17 +4,18 @@ import { measuredFindings, type Measurements } from '../../advice/measured';
 import { canMeasure } from '../../audio/microphone';
 import type { Units } from '../units';
 import { Findings } from './Findings';
+import { LiveAnalyzer } from './LiveAnalyzer';
 import { SeatGraphs } from './SeatGraphs';
 import { SeatList } from './SeatList';
 import { SetUp } from './SetUp';
 import { TimingPanel } from './TimingPanel';
 import { useMeasuring, type Update } from './useMeasuring';
 
-type Props = { venue: Venue; units: Units; measurements: Measurements; onChange: Update };
+type Props = { venue: Venue; units: Units; measurements: Measurements; onChange: Update; onSample: (sample: Measurements) => void };
 
-export function MeasureView({ venue, units, measurements, onChange }: Props) {
+export function MeasureView({ venue, units, measurements, onChange, onSample }: Props) {
   const [able] = useState(canMeasure);
-  const m = useMeasuring(venue, onChange);
+  const m = useMeasuring(venue, onChange, onSample);
   const { findings, notes } = useMemo(() => measuredFindings(measurements, venue, units), [measurements, venue, units]);
   const heading = useRef<HTMLHeadingElement>(null);
   const stop = useRef<HTMLButtonElement>(null);
@@ -43,6 +44,11 @@ export function MeasureView({ venue, units, measurements, onChange }: Props) {
         ) : (
           <p>Measuring needs a laptop or desktop with a microphone and speakers. You can still read saved results here, and use Predict on this device.</p>
         )}
+        <div className="set-up-part sample">
+          <h3>No microphone handy?</h3>
+          <p>See what results look like with a simulated room.</p>
+          <button type="button" disabled={isRunning} onClick={() => void m.loadSample()}>Load sample measurements</button>
+        </div>
       </section>
       <section className="panel" aria-labelledby="seats-title">
         <SeatList seats={measurements.seats} m={m} canMeasure={able} onRemove={remove('seats')} />
@@ -59,12 +65,17 @@ export function MeasureView({ venue, units, measurements, onChange }: Props) {
           <SeatGraphs seats={measurements.seats} findings={findings} quiet={isRunning || m.checking} />
         </section>
       )}
+      {able && (
+        <section className="panel" aria-labelledby="live-title">
+          <LiveAnalyzer mic={m.mic} busy={isRunning || m.checking} />
+        </section>
+      )}
 
       <div className={running || message ? 'dock open' : 'dock'}>
         {running && (
           <>
             <div className="dock-text">
-              <p>{running.working ? 'Working out the result' : running.what}</p>
+              <p>{running.working && !running.what.startsWith('Preparing') ? 'Working out the result' : running.what}</p>
               <progress aria-label={running.what} max={1} value={running.working ? undefined : running.share} />
             </div>
             <button ref={stop} type="button" className="stop" onClick={m.stop}>Stop</button>

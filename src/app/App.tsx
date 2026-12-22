@@ -19,7 +19,7 @@ type View = 'predict' | 'measure';
 const viewFromLink = (): View => (location.hash === '#measure' ? 'measure' : 'predict');
 const focusView = () => document.querySelector<HTMLElement>('main h2')?.focus();
 
-type Notice = { kind: 'info' | 'error'; text: string; undo?: Project };
+type Notice = { kind: 'info' | 'error'; text: string; undo?: Project; undoLabel?: string };
 
 const roomName = (venue: Venue) => venue.name.trim() || 'the previous room';
 
@@ -82,10 +82,10 @@ export function App() {
   }, [project, units]);
 
   /** Swaps in a whole room and always keeps the way back to the one it replaces. */
-  const replace = (next: Project, text: string) => {
+  const replace = (next: Project, text: string, undo = project, undoLabel?: string) => {
     setProject(next);
     setRevision((r) => r + 1);
-    setNotice({ kind: 'info', text, undo: project });
+    setNotice({ kind: 'info', text, undo, ...(undoLabel ? { undoLabel } : {}) });
   };
 
   const [view, setView] = useState(viewFromLink);
@@ -144,7 +144,7 @@ export function App() {
           <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
           {notice.undo && (
             <button type="button" onClick={() => replace(notice.undo!, `Went back to ${roomName(notice.undo!.venue)}.`)}>
-              Go back to {roomName(notice.undo.venue)}
+              {notice.undoLabel ?? `Go back to ${roomName(notice.undo.venue)}`}
             </button>
           )}
           <button type="button" className="quiet" onClick={() => { focusView(); setNotice(null); }}>Dismiss</button>
@@ -159,6 +159,12 @@ export function App() {
           units={units}
           measurements={project.measurements}
           onChange={(change) => setProject((p) => ({ ...p, measurements: change(p.measurements) }))}
+          onSample={(measurements) => {
+            const own = [...project.measurements.seats, ...project.measurements.pairs].some((m) => m.source === 'measured');
+            const [back, label] = own ? [project, 'Go back to your measurements'] : [{ venue, measurements: NO_MEASUREMENTS }, 'Remove sample measurements'];
+            flushSync(() => replace({ venue, measurements }, 'Loaded sample measurements.', back, label));
+            focusView();
+          }}
         />
       ) : (
       <main>

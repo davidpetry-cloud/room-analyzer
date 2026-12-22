@@ -309,12 +309,16 @@ tbody th { font-weight: 400; }
 .stop { min-width: 7rem; min-height: 52px; background: var(--high); border-color: var(--high); color: var(--panel); font-size: 1.125rem; }
 .stop:hover { color: var(--panel); border-color: var(--ink); }
 @media (min-width: 48rem) {
-  .measure .setup { grid-row: 1 / span 3; }
+  .measure .setup { grid-row: 1 / span 5; }
   .measure .panel { grid-column: 2; }
 }
 @media (min-width: 80rem) {
   .measure { grid-template-columns: 19rem minmax(0, 1fr); }
 }
+
+.sample { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.live-controls { align-items: end; margin-block: 0.75rem; }
+.live-controls .field { flex: 0 1 10rem; }
 
 /* Measurement graphs */
 .graphs { display: grid; gap: 2.25rem; margin-top: 0.75rem; }
