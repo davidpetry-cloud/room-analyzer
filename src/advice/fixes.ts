@@ -19,6 +19,8 @@ export type Fix = {
   eq?: PeakFilter;
   delayMs?: number;
   panelAreaM2?: number;
+  /** The suggested move that is nearest the stage's middle, for the preview. */
+  move?: { axis: 'x' | 'y' | 'z'; toM: number; speakerIds: string[] };
 };
 
 export const FIRE = 'Check that materials meet local fire rules for public venues.';
@@ -47,6 +49,7 @@ function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): F
   const mains = venue.speakers.filter((s) => s.kind === 'main');
   const speakers = subs.length || !mains.length ? 'subwoofers' : 'speakers';
   const partial = waves > 1 ? `This quiets only one of the ${waves} standing waves at this pitch. ` : '';
+  const speakerIds = (subs.length ? subs : mains).map((s) => s.id);
   const placement = {
     kind: 'placement' as const,
     limits: `${partial}Moving speakers can make a neighboring standing wave louder, so move one thing at a time and listen.`,
@@ -71,6 +74,7 @@ function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): F
       effect,
       action: `${verb} the subwoofers so their centers sit about ${height} above the floor.`,
       safety: ['Secure raised speakers so they can’t tip or slide.'],
+      ...(subs.length && { move: { axis: 'z' as const, toM: lowest, speakerIds } }),
     };
   }
 
@@ -100,19 +104,30 @@ function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): F
     recommended: true,
     action: `${subs.length || mains.length ? 'Move' : 'Place'} the ${speakers} so they sit ${nearest(free)} from the ${wall}.`,
     effect: 'Speakers feed this standing wave least from these spots. Listeners hear it least there too.',
+    ...(speakerIds.length && {
+      move: { axis: alongLength ? ('x' as const) : ('y' as const), toM: free.reduce((a, b) => (Math.abs(b - middle) < Math.abs(a - middle) ? b : a)), speakerIds },
+    }),
   };
 }
+
+/** The last answer for each analysis, because every boom on the Fix page asks for the same one. */
+const lastPeaks = new WeakMap<Analysis, { from: string; peaks: Map<string, number> }>();
 
 /** How far each standing wave rises above the average level in the middle of the audience, in dB. */
 function wavePeaks(venue: Venue, analysis: Analysis): Map<string, number> {
   const source = bassSource(venue);
   const waves = analysis.problems.filter((p) => p.kind === 'standingWave');
   if (!source || !waves.length) return new Map();
+  const from = JSON.stringify([venue.room, venue.audience, source.pos]);
+  const last = lastPeaks.get(analysis);
+  if (last?.from === from) return last.peaks;
   const top = Math.max(analysis.schroederHz, ...waves.map((p) => p.hz! + 5));
   const response = lowResponse(venue.room, analysis.c, analysis.decay[125], source.pos, audienceCenter(venue), top);
-  return new Map(
+  const peaks = new Map(
     waves.map((p) => [p.id, Math.max(...response.filter((r) => Math.abs(r.hz - p.hz!) <= 1).map((r) => r.db))]),
   );
+  lastPeaks.set(analysis, { from, peaks });
+  return peaks;
 }
 
 function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, units: Units): Fix[] {

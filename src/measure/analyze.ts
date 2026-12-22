@@ -17,6 +17,8 @@ export const IMPULSE_STEP_MS = 0.5;
 export const IMPULSE_LEAD_MS = 5;
 
 export type SeatResult = Label & {
+  /** Meters from the stage wall and the left wall, when the user gave them. */
+  position?: { x: number; y: number };
   output: Output;
   calibrated: boolean;
   /** The computer was changing the microphone's sound, for example with noise suppression. */

@@ -11,7 +11,7 @@ import { OUTPUTS } from './labels';
 import { DataTable, LineChart, type Series } from './LineChart';
 import { WaterfallChart } from './WaterfallChart';
 
-const PITCH_AXIS = {
+export const PITCH_AXIS = {
   from: GRID[0],
   to: GRID.at(-1)!,
   log: true,
@@ -19,7 +19,7 @@ const PITCH_AXIS = {
   ticks: pitchTicks,
 };
 /** Every third of an octave, which is enough for a table. */
-const TABLE_PITCHES = GRID.map((hz, i) => ({ hz, i })).filter(({ i }) => i % 8 === 0);
+export const TABLE_PITCHES = GRID.map((hz, i) => ({ hz, i })).filter(({ i }) => i % 8 === 0);
 const pitch = (hz: number) => `${hz.toFixed(0)} Hz`;
 const onGrid = (values: readonly (number | null)[]) => GRID.map((x, i) => ({ x, y: values[i] }));
 

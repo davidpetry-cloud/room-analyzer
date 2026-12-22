@@ -4,7 +4,7 @@ import { fixesFor, type FixKind } from '../advice/fixes';
 import type { Analysis, Problem } from '../advice/problems';
 import type { Units } from './units';
 
-const NAMES: Record<FixKind, string> = {
+export const FIX_NAMES: Record<FixKind, string> = {
   placement: 'Placement',
   materials: 'Materials',
   angles: 'Angles',
@@ -22,7 +22,7 @@ export function FixPanel({ problem, venue, analysis, units, headingRef }: Props)
         {fixesFor(problem, venue, analysis, units).map((fix) => (
           <li key={fix.kind} className={fix.recommended ? 'fix' : 'fix weak'}>
             <div className="fix-head">
-              <h3>{NAMES[fix.kind]}</h3>
+              <h3>{FIX_NAMES[fix.kind]}</h3>
               {!fix.recommended && <span className="verdict">{fix.kind === 'angles' ? 'Won’t solve this' : 'Not the best choice here'}</span>}
             </div>
             <p className="action">{fix.action}</p>

@@ -92,13 +92,14 @@ const feet = (m: number) => Math.round(Number(lengthValue(m, 'ft')));
 type LengthFieldProps = {
   label: string;
   noun: string;
-  value: number;
+  value: number | undefined;
   units: Units;
   range?: readonly [number, number];
   onChange: (meters: number) => void;
+  onClear?: () => void;
 };
 
-export function LengthField({ label, noun, value, units, range = LIMITS.across, onChange }: LengthFieldProps) {
+export function LengthField({ label, noun, value, units, range = LIMITS.across, onChange, onClear }: LengthFieldProps) {
   return (
     <NumberField
       key={units}
@@ -111,6 +112,7 @@ export function LengthField({ label, noun, value, units, range = LIMITS.across, 
       error={`Enter a ${noun} between ${rangeText(range, units)}.`}
       unit={units}
       onChange={onChange}
+      {...(onClear && { onClear })}
     />
   );
 }

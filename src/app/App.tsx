@@ -10,7 +10,9 @@ import { FixPanel } from './FixPanel';
 import { HelpView } from './HelpView';
 import { MeasureView } from './measure/MeasureView';
 import { MAX_SEATS } from './limits';
+import { placeSeat } from './measure/SeatPosition';
 import { Menu } from './Menu';
+import { PlanView } from './plan/PlanView';
 import { ProblemList } from './ProblemList';
 import { ResponseGraph } from './ResponseGraph';
 import { RoomForm } from './RoomForm';
@@ -19,7 +21,7 @@ import { autosave, exportProject, importProject, loadAutosave, type Project } fr
 import { applyTheme, loadTheme, THEMES } from './theme';
 import { defaultUnits, type Units } from './units';
 
-const VIEWS = [['predict', 'Predict'], ['measure', 'Measure'], ['help', 'How to use']] as const;
+const VIEWS = [['predict', 'Predict'], ['measure', 'Measure'], ['fix', 'Fix'], ['help', 'How to use']] as const;
 type View = (typeof VIEWS)[number][0];
 const viewFromLink = (): View => VIEWS.find(([id]) => location.hash === `#${id}`)?.[0] ?? 'predict';
 const focusView = () => document.querySelector<HTMLElement>('main h2')?.focus();
@@ -218,7 +220,19 @@ export function App() {
         {!canSave && <p className="notice error">Your latest changes aren’t saved in this browser. Export your project to keep them.</p>}
       </div>
 
-      {view === 'help' ? <HelpView /> : view === 'measure' ? (
+      {view === 'help' ? <HelpView /> : view === 'fix' ? (
+        <PlanView
+          key={revision}
+          venue={settled}
+          analysis={analysis}
+          measurements={project.measurements}
+          units={units}
+          onDecay={(seconds) => {
+            const { knownDecayS: _, ...rest } = venue;
+            setVenue(seconds === undefined ? rest : { ...rest, knownDecayS: seconds });
+          }}
+        />
+      ) : view === 'measure' ? (
         <MeasureView
           key={revision}
           venue={venue}
@@ -243,7 +257,7 @@ export function App() {
         </section>
         <section className="drawing" aria-labelledby="drawing-title">
           <h2 id="drawing-title">Room plan</h2>
-          <RoomView venue={venue} problem={selected} units={units} onMove={setVenue} />
+          <RoomView venue={venue} problem={selected} units={units} onMove={setVenue} seats={project.measurements.seats} onMoveSeat={(id, place) => change((m) => placeSeat(m, id, place))} />
         </section>
         <section className="problems" aria-labelledby="problems-title">
           <h2 id="problems-title">{countText}</h2>

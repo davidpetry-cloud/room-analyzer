@@ -62,3 +62,20 @@ it('averages two waves, so only spots where both are loud look loudest', () => {
   const quietAlongLength = { x: 1.25, y: 0, z: 1.6 };
   expect(combinedPressure(stacked.modes!, demoVenue.room, quietAlongLength)).toBeCloseTo(Math.SQRT1_2, 6);
 });
+
+it('shows placed seats by number and moves them with the arrow keys', () => {
+  const onMoveSeat = vi.fn();
+  const seats = [
+    { id: 'a', name: 'Front', position: { x: 6, y: 2.5 } },
+    { id: 'b', name: 'No place yet' },
+    { id: 'c', name: 'Back', position: { x: 14.95, y: 5 } },
+    { id: 'd', name: 'Outside', position: { x: 40, y: 5 } },
+  ];
+  render(<RoomView venue={demoVenue} problem={undefined} units="m" onMove={vi.fn()} seats={seats} onMoveSeat={onMoveSeat} />);
+  fireEvent.keyDown(screen.getByRole('button', { name: /^1 Front, measured seat, 6 m from the stage wall, 2.5 m from the left wall/ }), { key: 'ArrowDown' });
+  expect(onMoveSeat).toHaveBeenLastCalledWith('a', { x: 6, y: 2.6 });
+  fireEvent.keyDown(screen.getByRole('button', { name: /^3 Back/ }), { key: 'ArrowRight' });
+  expect(onMoveSeat).toHaveBeenLastCalledWith('c', { x: 15, y: 5 });
+  expect(screen.queryByRole('button', { name: /No place yet|Outside/ })).toBeNull();
+  expect(screen.getByRole('list', { name: 'Items in the drawing' }).textContent).toContain('1 Front');
+});

@@ -15,7 +15,7 @@ export function Findings({ findings, notes, empty }: { findings: Finding[]; note
                 <h3>{f.title}</h3>
                 <span className="verdict">{`${f.verdict}. ${f.label}.`}</span>
               </div>
-              <p className="action">{f.action}</p>
+              <p className="action">{f.action}{f.first && ` ${f.first}`}</p>
               <p>{f.why}</p>
               <p className="limits">{f.limits}</p>
               {f.safety.length > 0 && <ul className="safety">{f.safety.map((s) => <li key={s}>{s}</li>)}</ul>}

@@ -366,3 +366,67 @@ it('announces when the latest result could not be saved', async () => {
   expect(warning.closest('[aria-live="assertive"]')).toBeTruthy();
   full.mockRestore();
 });
+
+const field = (name: string, within_: HTMLElement) => within(within_).getByRole<HTMLInputElement>('textbox', { name });
+const newSeat = () => screen.getByRole('group', { name: 'Position of this seat, optional' });
+const placeOf = (name: string) => screen.getByRole('group', { name: `Position of ${name}`, hidden: true });
+
+it('saves a seat’s position when one was given, and starts the next seat without one', async () => {
+  const seen: Measurements[] = [];
+  const Spy = () => {
+    const [m, set] = useState(NO_MEASUREMENTS);
+    seen.push(m);
+    return <MeasureView venue={demoVenue} units="ft" measurements={m} onChange={set} onSample={set} />;
+  };
+  const user = userEvent.setup();
+  render(<Spy />);
+  await user.click(button('Turn on microphone'));
+  await user.type(field('From stage wall', newSeat()), '20');
+  await user.type(field('From left wall', newSeat()), '10');
+  await user.click(button('Measure this seat'));
+  await finish(recorded);
+  const { position } = seen.at(-1)!.seats[0];
+  expect(position!.x).toBeCloseTo(6.096);
+  expect(position!.y).toBeCloseTo(3.048);
+  expect(field('From stage wall', newSeat()).value).toBe('');
+
+  await user.click(button('Measure this seat'));
+  await finish(recorded);
+  expect(seen.at(-1)!.seats[1].position).toBeUndefined();
+
+  // Repeating a seat measures the same place again.
+  await user.click(button('Repeat Seat 1'));
+  await finish(recorded);
+  expect(seen.at(-1)!.seats[0].position).toEqual(position);
+});
+
+it('takes a position after measuring, and only uses it once both distances are in', async () => {
+  let latest: Measurements = NO_MEASUREMENTS;
+  const Spy = () => {
+    const [m, set] = useState<Measurements>({ seats: [seat('a', 'Center')], pairs: [] });
+    latest = m;
+    return <MeasureView venue={demoVenue} units="m" measurements={m} onChange={set} onSample={set} />;
+  };
+  const user = userEvent.setup();
+  render(<Spy />);
+  await user.click(screen.getByText('Add a position'));
+  await user.type(field('From stage wall', placeOf('Center')), '9');
+  expect(latest.seats[0].position).toBeUndefined();
+  await user.type(field('From left wall', placeOf('Center')), '5.4');
+  expect(latest.seats[0].position).toEqual({ x: 9, y: 5.4 });
+  expect(screen.getByText('9 m from the stage wall, 5.4 m from the left wall')).toBeTruthy();
+  await user.clear(field('From left wall', placeOf('Center')));
+  expect(latest.seats[0].position).toBeUndefined();
+  expect(field('From stage wall', placeOf('Center')).value).toBe('9');
+});
+
+it('refuses a position outside the room and gives the range', async () => {
+  const { user } = await ready();
+  await user.type(field('From stage wall', newSeat()), '16');
+  expect(within(newSeat()).getByText(/Enter a distance between 0 and 15 m/)).toBeTruthy();
+});
+
+it('says when a room change left a seat outside', () => {
+  render(<Page start={{ seats: [{ ...seat('a', 'Back row'), position: { x: 20, y: 5 } }], pairs: [] }} />);
+  expect(screen.getByText('20 m from the stage wall, 5 m from the left wall. Outside the room, so it isn’t used.')).toBeTruthy();
+});

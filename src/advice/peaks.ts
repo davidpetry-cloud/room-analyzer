@@ -31,6 +31,7 @@ function standout(levelDb: Seat, narrowTo: number): number[] {
   return shape.map((v, i) => v - median(shape.slice(Math.max(0, i - OCTAVE), i + OCTAVE + 1)));
 }
 
+const nearestPitch = (hz: number) => GRID.reduce((best, v, i) => (Math.abs(v - hz) < Math.abs(GRID[best] - hz) ? i : best), 0);
 const share = (seats: number[][], test: (seat: number[]) => boolean) => seats.filter(test).length / seats.length;
 const around = (seat: number[], i: number) => seat.slice(Math.max(0, i - 2), i + 3);
 
@@ -63,6 +64,13 @@ export function suggestCuts(seats: Seat[], schroederHz: number, { from, to, clea
       q: Math.round(Math.min(sharpest, Math.max(1, q)) * 10) / 10,
     };
   });
+}
+
+/** Whether a pitch stands out as loud, or undefined when the seats couldn't hear it well enough to say. */
+export function isLoud(seats: Seat[], schroederHz: number, { from, to, clear }: Usable, hz: number): boolean | undefined {
+  const i = nearestPitch(hz);
+  if (i < from || i > to || !clear[i]) return undefined;
+  return Math.max(...around(standout(averageLevels(seats), Math.max(schroederHz, NARROW_TO_HZ)), i)) >= LEAST_PEAK_DB;
 }
 
 export type Dip = { hz: number; shared: boolean };

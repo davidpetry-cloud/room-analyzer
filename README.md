@@ -41,6 +41,19 @@ You need a laptop or desktop, a microphone, and speakers connected to it. A meas
 
 You also get graphs of frequency response, fading sound (a waterfall plot), decay time, reflections and phase. Every graph has a summary in words and a table. No microphone? Press **Load sample measurements**.
 
+## Decide what to fix
+
+Open **Fix** to see one plan, with the best supported problems first. Each one says how sure the app is:
+
+- **Estimate:** predicted only
+- **Measured:** found by the microphone only
+- **Possible match:** both point to it, but the app can't check how well the prediction fits your room, or the fit is poor
+- **Confirmed by both:** both point to it, and the prediction fits your room at three or more seats, each at least 1 m (3.3 ft) apart
+
+To let the app check that fit, add each seat's distance from the stage wall and the left wall on **Measure**.
+
+Previews estimate what a change would do before you move or buy anything, and say so when it wouldn't help or would make another pitch louder. Bass traps and angled panels get no numbers, because the result depends on the product. Press **Print plan** to take it with you on paper or save it as a PDF.
+
 | Browser | Measuring |
 |---|---|
 | Chrome and Edge on a computer | Tested automatically in Chromium with a simulated room |
@@ -66,6 +79,7 @@ Then open the address it prints.
 
 - **Predictions are estimates.** Measure before you buy treatment or set EQ.
 - **Measuring has been tested only on simulated rooms.** Before you rely on it, compare it with an established tool such as Room EQ Wizard.
+- **"Confirmed by both" hasn't been tried in a real room yet.** Its cutoff comes from simulated box-shaped rooms.
 - EQ advice needs at least three seats, because one seat can mislead.
 - It can't time subwoofers, and one delay setting is exact at only one spot.
 - Built-in and headset microphones misjudge bass and treble. Without a calibration file, results say "Uncalibrated microphone".
@@ -109,7 +123,7 @@ To take the app offline, open **Settings > Pages** and choose **Unpublish site**
 
 1. **Predict:** done
 2. **Measure:** done, waiting for a trial in a real room
-3. **Compare:** see the prediction beside the measurement, preview fixes and print a report
+3. **Compare:** done, waiting for the same trial
 
 The design and build plans are in [`docs/superpowers`](docs/superpowers).
 

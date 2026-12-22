@@ -110,7 +110,7 @@ export function bassSource(venue: Venue): Speaker | undefined {
   return venue.speakers.find((s) => s.kind === 'sub') ?? venue.speakers.find((s) => s.kind === 'main');
 }
 
-function audienceGrid(venue: Venue): Vec3[] {
+export function audienceGrid(venue: Venue): Vec3[] {
   const { x0, x1, y0, y1 } = venue.audience;
   if (x1 <= x0 || y1 <= y0) return [audienceCenter(venue)];
   const z = earHeight(venue);
@@ -380,7 +380,7 @@ function decayMismatch(venue: Venue): string[] {
   ];
 }
 
-const RANK: Record<Severity, number> = { High: 0, Medium: 1, Low: 2 };
+export const RANK: Record<Severity, number> = { High: 0, Medium: 1, Low: 2 };
 
 /** Finds the likely sound problems in a venue, most serious first. */
 export function analyze(input: Venue): Analysis {

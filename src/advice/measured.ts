@@ -21,6 +21,8 @@ export type Finding = {
   title: string;
   why: string;
   action: string;
+  /** Something free to try before it, unless the prediction says it won't help. */
+  first?: string;
   limits: string;
   safety: string[];
   /** The cut, and the speakers it was measured from. */
@@ -47,7 +49,7 @@ const known = (values: (number | undefined)[]) => values.filter((v): v is number
 const oneDecimal = (v: number) => Math.round(v * 10) / 10;
 
 /** Average over seats and bands, or undefined when no seat had enough signal. */
-function averageDecay(seats: SeatResult[], bands: Band[]): number | undefined {
+export function averageDecay(seats: SeatResult[], bands: Band[]): number | undefined {
   const values = known(seats.flatMap((s) => bands.map((b) => s.decay[b]?.seconds)));
   return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : undefined;
 }
@@ -133,8 +135,9 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): { d
         why: `This pitch takes about ${ring.toFixed(1)} seconds to die away. The rest of the sound takes about ${midS.toFixed(1)}.`,
         action:
           eq.hz < BASS_TRAPS_TO_HZ
-            ? `Fit bass traps tuned to about ${pitch} where the boom is loudest, usually against walls and in corners. Try moving the subwoofer first, because that is free.`
+            ? `Fit bass traps tuned to about ${pitch} where the boom is loudest, usually against walls and in corners.`
             : 'Cover hard, facing walls with thick absorbent panels.',
+        ...(eq.hz < BASS_TRAPS_TO_HZ && { first: 'Try moving the subwoofer first, because that is free.' }),
         limits: eq.hz < BASS_TRAPS_TO_HZ ? 'Thin foam won’t help at this pitch.' : 'Measure again after each change.',
         safety: TREATMENT_SAFETY,
       });
