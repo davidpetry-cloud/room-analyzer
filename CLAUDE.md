@@ -29,5 +29,6 @@ Run all three checks before calling a change done. `/check` does this.
 - **Accessibility:** WCAG 2.2 AA. Everything works by keyboard, color is never the only signal, and it stays usable at 360 px wide.
 - **Tests first:** write a failing test before changing behavior.
 - **Wording:** American English spelling, plain language, sentence case, no jargon without an explanation.
+- **Publishing:** never start the Publish workflow, or put the app on any other host, unless the owner asks. Before suggesting a host, state its cost and free plan limits.
 - **Dependencies:** ask before adding one. `.npmrc` blocks install scripts on purpose.
 - Never commit secrets, or an exported project for a real venue.
