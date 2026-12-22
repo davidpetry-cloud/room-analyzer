@@ -13,6 +13,8 @@ Describe a venue, and Room Analyzer predicts the sound problems it is likely to 
   <img alt="Room Analyzer showing a sample club. A pressure map from above and from the side shows a 42.9 Hz standing wave that is loud at the floor and ceiling and quiet halfway up. A list of likely problems is on the right." src="docs/images/room-analyzer-light.png">
 </picture>
 
+New here? Open **How to use** at the top of the app for step-by-step directions.
+
 ## What it finds
 
 - **Standing waves:** which notes boom, where they are loud, and which instruments set them off
