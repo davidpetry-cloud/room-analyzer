@@ -106,8 +106,15 @@ it('highlights the stage right wall at the bottom of the top view', () => {
 it('shows and announces the size of the stage', () => {
   show(undefined);
   for (const word of ['Upstage', 'Downstage']) expect(document.querySelector('.top-view')!.textContent).toContain(word);
-  const plot = screen.getByRole('img', { name: /The stage is 8 m wide, 4 m deep and 1 m high\. On it: .*Kick drum, center stage/ });
+  const plot = screen.getByRole('img', { name: /The stage is 8 m wide, 4 m deep and 1 m high\. .*On it: .*Kick drum, center stage/ });
   for (const word of ['8 m wide', '4 m deep', 'Upstage', 'Downstage', 'Stage right', 'Stage left', 'House (audience)']) expect(plot.textContent).toContain(word);
+});
+
+it('shows how far each side of the stage is from its wall', () => {
+  render(<RoomView venue={{ ...demoVenue, stage: { ...demoVenue.stage, y0: 0.5, y1: 8 } }} problem={undefined} units="m" onMove={vi.fn()} />);
+  const plot = screen.getByRole('img', { name: /Stage right is 0\.5 m from the house left wall, and stage left is 2 m from the house right wall/ });
+  expect(plot.textContent).toContain('0.5 m to wall');
+  expect(plot.textContent).toContain('2 m to wall');
 });
 
 it('leaves out the stage plot when there is no stage', () => {

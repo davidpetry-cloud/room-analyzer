@@ -3,7 +3,7 @@ import type { Item } from './RoomView';
 import { areaOf, sentence, STAGE_AREAS } from './stagePlan';
 import { formatLength, type Units } from './units';
 
-const PAD = { left: 30, right: 58, top: 50, bottom: 50 };
+const PAD = { left: 30, right: 58, top: 50, bottom: 66 };
 const MARK = 13;
 
 /** Words of an area on two lines, so they fit a narrow third of the stage. */
@@ -39,10 +39,12 @@ export function StagePlot({ venue, items, units, width }: { venue: Venue; items:
     row.map((area, c) => ({ area, corner: freeCorner({ x: c * cell.w, y: r * cell.h, ...cell }, onStage.map(at)) })),
   );
   const size = `The stage is ${formatLength(across, units)} wide, ${formatLength(deep, units)} deep and ${formatLength(stage.heightM, units)} high.`;
+  const gaps = { right: formatLength(Math.max(0, stage.y0), units), left: formatLength(Math.max(0, venue.room.widthM - stage.y1), units) };
+  const walls = `Stage right is ${gaps.right} from the house left wall, and stage left is ${gaps.left} from the house right wall.`;
   const contents = onStage.map((i) => `${i.name}, ${areaOf(venue, i.pos)}`).join('; ');
 
   return (
-    <svg className="stage-plot" width={w + PAD.left + PAD.right} height={h + PAD.top + PAD.bottom} role="img" aria-label={`Stage plot. ${size}${contents && ` On it: ${contents}.`}`}>
+    <svg className="stage-plot" width={w + PAD.left + PAD.right} height={h + PAD.top + PAD.bottom} role="img" aria-label={`Stage plot. ${size} ${walls}${contents && ` On it: ${contents}.`}`}>
       <g transform={`translate(${PAD.left} ${PAD.top})`}>
         <rect className="stage-floor" width={w} height={h} />
         <path className="stage-thirds" d={`M${cell.w} 0V${h}M${2 * cell.w} 0V${h}M0 ${cell.h}H${w}M0 ${2 * cell.h}H${w}`} />
@@ -59,7 +61,9 @@ export function StagePlot({ venue, items, units, width }: { venue: Venue; items:
         <text className="area-label" transform={`translate(-10 ${h / 2}) rotate(-90)`} textAnchor="middle">Stage right</text>
         <text className="area-label" transform={`translate(${w + 18} ${h / 2}) rotate(-90)`} textAnchor="middle">Stage left</text>
         <text className="area-label" x={w / 2} y={h + 18} textAnchor="middle">Downstage</text>
-        <text className="dimension" x={w / 2} y={h + 40} textAnchor="middle">House (audience)</text>
+        <text className="dimension" x={w / 2} y={h + 56} textAnchor="middle">House (audience)</text>
+        <text className="dimension" x={0} y={h + 36}>{gaps.right} to wall</text>
+        <text className="dimension" x={w} y={h + 36} textAnchor="end">{gaps.left} to wall</text>
         {onStage.map((i) => (
           <g key={i.id} className={`marker ${i.kind}`} transform={`translate(${at(i).x} ${at(i).y})`}>
             {i.kind === 'instrument' ? <circle r={MARK} /> : <rect x={-MARK} y={-MARK} width={MARK * 2} height={MARK * 2} rx={i.kind === 'sub' ? 0 : 5} />}

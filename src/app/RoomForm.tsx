@@ -42,31 +42,36 @@ function Section({ name, open, children }: { name: string; open?: boolean; child
 }
 
 const FURTHEST = LIMITS.across[1];
-type AreaLabels = { width: string; depth: string; near: string; side: string };
+type AreaLabels = { width: string; depth: string; near: string; houseLeft: string; houseRight: string };
 const STAGE_LABELS: AreaLabels = {
   width: 'Width, stage right to stage left',
   depth: 'Depth, upstage to downstage',
   near: 'Upstage edge, from upstage wall',
-  side: 'Stage right edge, from house left wall',
+  houseLeft: 'Stage right edge to house left wall',
+  houseRight: 'Stage left edge to house right wall',
 };
 const AUDIENCE_LABELS: AreaLabels = {
   width: 'Width, house left to house right',
   depth: 'Depth, front row to back row',
   near: 'Front row, from upstage wall',
-  side: 'House left edge, from house left wall',
+  houseLeft: 'House left edge to house left wall',
+  houseRight: 'House right edge to house right wall',
 };
 
 /** An area by its size and where it starts. Moving it keeps its size. */
-function AreaFields<T extends Rect>({ area, labels, units, onChange }: { area: T; labels: AreaLabels; units: Units; onChange: (area: T) => void }) {
+function AreaFields<T extends Rect>({ area, labels, roomWidth, units, onChange, children }: { area: T; labels: AreaLabels; roomWidth: number; units: Units; onChange: (area: T) => void; children: ReactNode }) {
   const depth = area.x1 - area.x0;
   const width = area.y1 - area.y0;
+  const spare = Math.max(0, roomWidth - width);
   const end = (start: number, size: number) => Math.min(start + size, FURTHEST);
   return (
     <div className="field-row">
       <LengthField label={labels.width} noun="width" value={width} units={units} range={[0, FURTHEST - area.y0]} onChange={(size) => onChange({ ...area, y1: end(area.y0, size) })} />
       <LengthField label={labels.depth} noun="depth" value={depth} units={units} range={[0, FURTHEST - area.x0]} onChange={(size) => onChange({ ...area, x1: end(area.x0, size) })} />
+      <LengthField label={labels.houseLeft} noun="distance" value={area.y0} units={units} range={[0, FURTHEST - width]} onChange={(y0) => onChange({ ...area, y0, y1: end(y0, width) })} />
+      <LengthField label={labels.houseRight} noun="distance" value={Math.max(0, roomWidth - area.y1)} units={units} range={[0, spare]} onChange={(gap) => onChange({ ...area, y0: Math.max(0, spare - gap), y1: end(Math.max(0, spare - gap), width) })} />
       <LengthField label={labels.near} noun="distance" value={area.x0} units={units} range={[0, FURTHEST - depth]} onChange={(x0) => onChange({ ...area, x0, x1: end(x0, depth) })} />
-      <LengthField label={labels.side} noun="distance" value={area.y0} units={units} range={[0, FURTHEST - width]} onChange={(y0) => onChange({ ...area, y0, y1: end(y0, width) })} />
+      {children}
     </div>
   );
 }
@@ -179,8 +184,10 @@ export function RoomForm({ venue, units, onChange }: Props) {
 
       <Section name="Stage">
         <p className="field-hint">Stage left and right are the performer’s, facing the audience. House left and right are the audience’s, facing the stage. So house left is stage right, where the left main speaker goes.</p>
-        <AreaFields area={venue.stage} labels={STAGE_LABELS} units={units} onChange={(stage) => onChange({ ...venue, stage })} />
-        <LengthField label="Height, above house floor" noun="height" value={venue.stage.heightM} units={units} range={LIMITS.up} onChange={(heightM) => onChange({ ...venue, stage: { ...venue.stage, heightM } })} />
+        <p className="field-hint">Changing the distance to either side wall moves the stage and keeps its width.</p>
+        <AreaFields area={venue.stage} labels={STAGE_LABELS} roomWidth={room.widthM} units={units} onChange={(stage) => onChange({ ...venue, stage })}>
+          <LengthField label="Height, above house floor" noun="height" value={venue.stage.heightM} units={units} range={LIMITS.up} onChange={(heightM) => onChange({ ...venue, stage: { ...venue.stage, heightM } })} />
+        </AreaFields>
       </Section>
 
       <Section name="Speakers">
@@ -192,8 +199,9 @@ export function RoomForm({ venue, units, onChange }: Props) {
       </Section>
 
       <Section name="Audience">
-        <AreaFields area={venue.audience} labels={AUDIENCE_LABELS} units={units} onChange={(audience) => onChange({ ...venue, audience })} />
-        <LengthField label="Ear height" noun="height" value={venue.audience.earHeightM} units={units} range={LIMITS.up} onChange={(earHeightM) => onChange({ ...venue, audience: { ...venue.audience, earHeightM } })} />
+        <AreaFields area={venue.audience} labels={AUDIENCE_LABELS} roomWidth={room.widthM} units={units} onChange={(audience) => onChange({ ...venue, audience })}>
+          <LengthField label="Ear height" noun="height" value={venue.audience.earHeightM} units={units} range={LIMITS.up} onChange={(earHeightM) => onChange({ ...venue, audience: { ...venue.audience, earHeightM } })} />
+        </AreaFields>
         <SelectField label="Crowd or seating" value={venue.audience.materialId} onChange={(materialId) => onChange({ ...venue, audience: { ...venue.audience, materialId } })}>
           <MaterialOptions groups={['Audience and seating']} />
         </SelectField>

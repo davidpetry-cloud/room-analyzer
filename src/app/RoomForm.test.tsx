@@ -114,8 +114,30 @@ describe('after review', () => {
     await retype(user, box('Depth, upstage to downstage'), '3');
     await vi.waitFor(() => expect(saved().stage).toMatchObject({ x0: 0, x1: 3, y0: 1, y1: 7 }), { timeout: 2000 });
     await retype(user, box('Upstage edge, from upstage wall'), '2');
-    await retype(user, box('Stage right edge, from house left wall'), '1.5');
+    await retype(user, box('Stage right edge to house left wall'), '1.5');
     await vi.waitFor(() => expect(saved().stage).toMatchObject({ x0: 2, x1: 5, y0: 1.5, y1: 7.5, heightM: 1 }), { timeout: 2000 });
+  });
+
+  it('asks for the gap on both sides of the stage, and keeps its width when either changes', async () => {
+    const user = start();
+    const right = () => box('Stage right edge to house left wall');
+    const left = () => box('Stage left edge to house right wall');
+    expect([right().value, left().value]).toEqual(['1', '1']);
+    await retype(user, left(), '0.5');
+    expect(right().value).toBe('1.5');
+    await vi.waitFor(() => expect(saved().stage).toMatchObject({ y0: 1.5, y1: 9.5 }), { timeout: 2000 });
+    await retype(user, right(), '0.25');
+    expect(left().value).toBe('1.75');
+    await retype(user, box('Width, stage right to stage left'), '6');
+    expect([right().value, left().value]).toEqual(['0.25', '3.75']);
+  });
+
+  it('shows no gap when the stage is wider than the room', async () => {
+    const user = start();
+    await retype(user, box('Width, stage right to stage left'), '20');
+    expect(box('Stage left edge to house right wall').value).toBe('0');
+    await retype(user, box('Stage left edge to house right wall'), '3');
+    expect(errorOf(box('Stage left edge to house right wall'))).toContain('Enter a distance');
   });
 
   it('uses a depth that becomes valid when the stage moves', async () => {
