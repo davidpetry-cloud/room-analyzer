@@ -405,7 +405,15 @@ main.help { max-width: 52rem; grid-template-columns: minmax(0, 1fr); }
 .help dt { font-weight: 700; }
 .help dd { margin: 0; max-width: 72ch; }
 .help a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
-.credit { padding: 1rem 1.5rem 1.5rem; color: var(--muted); text-align: center; }
+.math article { display: grid; gap: 0.5rem; }
+.math article + article { padding-top: 1rem; border-top: 1px solid var(--line); }
+.math h3 { font-size: 1.3125rem; }
+.math h4 { margin: 0; font-size: 1.0625rem; }
+.formula { padding: 0.75rem 1rem; background: var(--ground); border-radius: 6px; font-size: 1.125rem; overflow-wrap: anywhere; }
+.source { font-size: 0.9375rem; color: var(--muted); }
+
+.credit { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 1.5rem; padding: 1rem 1.5rem 1.5rem; color: var(--muted); }
+.credit a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
 
 /* Paper: always light, with nothing to press */
 .print-only { display: none; }
@@ -417,7 +425,8 @@ main.help { max-width: 52rem; grid-template-columns: minmax(0, 1fr); }
   main.plan > * { margin-bottom: 1.25rem; }
   .panel { padding: 0; border-radius: 0; }
   .print-only { display: block; }
-  .credit { padding: 0; text-align: start; }
+  .credit { display: block; padding: 0; }
+  .credit a { display: none; }
   h2, h3, h4, .tags, .plan-list > li > :not(.steps-to-take) { break-after: avoid; }
   .credit, .print-only { break-before: avoid; }
   p, .graph, .wide-table, .safety, .settings-list { break-inside: avoid; }

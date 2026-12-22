@@ -23,6 +23,7 @@ Run all three checks before calling a change done. `/check` does this.
 
 - **Privacy:** nothing leaves the device. No analytics, remote fonts, outside requests or accounts. Don't loosen the content security policy in `vite.config.ts` without the owner's agreement.
 - **Sources:** never fill in an absorption value, decay target, panel angle or instrument range from memory. Cite a published source beside the data, or leave it out and say so.
+- **Formulas:** `src/advice/formulas.ts` explains each calculation. When you change one, update its entry and source, then run `npx vitest run src/advice/formulas.test.ts -u` to rewrite `docs/FORMULAS.md`.
 - **Honest advice:** predictions are labeled estimates. EQ only cuts, never boosts, with at most six cuts. Canceled pitches are never EQ'd. Anything hung overhead mentions a qualified rigger.
 - **Microphone and sound:** the microphone turns on only from a button press and turns off when the view closes. Never save, export or log audio. Sweeps start at -40 dBFS, only the user raises the level, and Stop and Escape always work.
 - **Measured advice:** EQ needs at least 3 seats measured with the same speakers. Never average simulated and real results. The live view never suggests EQ.

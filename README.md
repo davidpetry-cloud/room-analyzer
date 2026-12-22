@@ -127,13 +127,17 @@ To take the app offline, open **Settings > Pages** and choose **Unpublish site**
 
 The design and build plans are in [`docs/superpowers`](docs/superpowers).
 
+## The math
+
+Every formula, with plain words, a worked example and its source, is in [docs/FORMULAS.md](docs/FORMULAS.md). In the app, open [The math](https://davidpetry-cloud.github.io/room-analyzer/#math) at the bottom of any page to see the examples worked with your own room.
+
 ## Sources
 
 - **Absorption values:** the [pyroomacoustics](https://github.com/LCAV/pyroomacoustics) materials table, taken from Michael Vorländer, *Auralization*
 - **Decay target, 0.6 to 1.2 seconds for 1000 to 6000 m³:** abstract of Adelman-Larsen, Thompson and Gade, "Suitable reverberation times for halls for rock and pop music", *J. Acoust. Soc. Am.* 127(1), 2010
 - **Decay time from a recording (T20 and T30):** fitting ranges from [Siemens](https://community.sw.siemens.com/articles/en_US/Knowledge/T60-Reverberation-Times-in-Simcenter-Testlab) and the [Architectural Institute of Japan](https://news-sv.aij.or.jp/kankyo/s24/benchmark/column1/column1.html)
 - **Browser microphone settings:** [MDN browser compatibility data](https://github.com/mdn/browser-compat-data)
-- **Formulas:** checked against reference values calculated separately in Wolfram
+- **Formulas:** each one's source is in [docs/FORMULAS.md](docs/FORMULAS.md). They were checked against reference values calculated separately in Wolfram
 - **Left out:** a recommended panel angle and a floor tom range, because no reliable published figure was found
 
 ## License
