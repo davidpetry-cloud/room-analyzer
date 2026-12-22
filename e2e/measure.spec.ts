@@ -79,6 +79,7 @@ test.describe('measuring a simulated room', () => {
     await expect(page.getByRole('button', { name: 'Measure this seat' })).toBeFocused();
 
     const download = page.waitForEvent('download');
+    await page.locator('summary', { hasText: 'Project' }).press('Enter');
     await page.getByRole('button', { name: 'Export project' }).press('Enter');
     const text = await readFile(await (await download).path(), 'utf8');
     const longestList = (v: unknown): number =>

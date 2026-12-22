@@ -239,7 +239,7 @@ it('turns everything off when the view closes', async () => {
 it('switches between Predict and Measure', async () => {
   const user = userEvent.setup();
   render(<App />);
-  const nav = screen.getByRole('navigation', { name: 'Steps' });
+  const nav = screen.getByRole('navigation', { name: 'Pages' });
   expect(within(nav).getByRole('link', { name: 'Predict' }).getAttribute('aria-current')).toBe('page');
   await user.click(within(nav).getByRole('link', { name: 'Measure' }));
   act(() => {

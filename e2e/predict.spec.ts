@@ -16,6 +16,7 @@ test.afterEach(({ page }) => {
 });
 
 test('explains the sample room’s boom and how to fix it', async ({ page }) => {
+  await page.getByText('Project', { exact: true }).click();
   await page.getByRole('button', { name: 'Load sample room' }).click();
   await boom(page).click();
   await expect(page.getByRole('heading', { name: 'How to fix: Boom at 42.9 Hz' })).toBeFocused();
@@ -59,6 +60,7 @@ test('drags a speaker and updates its typed position', async ({ page }) => {
 test('switches between feet and meters', async ({ page }) => {
   const plan = page.getByRole('group', { name: /^Side view/ });
   await expect(plan).toContainText('13.1 ft');
+  await page.getByText('Settings', { exact: true }).click();
   await page.getByRole('radio', { name: 'Meters' }).check();
   await expect(plan).toContainText('4 m');
   await expect(page.getByRole('textbox', { name: 'Height', exact: true })).toHaveValue('4');
@@ -73,6 +75,7 @@ test('exports a project and opens it again', async ({ page }) => {
   const before = await titles();
 
   const downloading = page.waitForEvent('download');
+  await page.getByText('Project', { exact: true }).click();
   await page.getByRole('button', { name: 'Export project' }).click();
   const file = await downloading;
   expect(file.suggestedFilename()).toBe('sample-club.json');
