@@ -38,7 +38,7 @@ test('works with the keyboard alone', async ({ page }) => {
   };
   await tabTo(/^LM Left main/);
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^LM Left main, 10\.2 ft/);
+  await expect(page.locator(':focus')).toHaveAttribute('aria-label', /^LM Left main, downstage right, 10\.2 ft/);
   await tabTo(/^Boom at 42\.9 Hz/);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'How to fix: Boom at 42.9 Hz' })).toBeFocused();
@@ -54,7 +54,10 @@ test('drags a speaker and updates its typed position', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 20, { steps: 4 });
   await page.mouse.up();
-  await expect(main).not.toHaveAttribute('aria-label', /^LM Left main, 9\.8 ft/);
+  await expect(main).not.toHaveAttribute('aria-label', /, 9\.8 ft from the upstage wall, 4\.9 ft from the house left wall/);
+  const after = (await main.boundingBox())!;
+  expect(Math.abs(after.x - box.x - 80)).toBeLessThan(3);
+  expect(Math.abs(after.y - box.y - 20)).toBeLessThan(3);
 });
 
 test('switches between feet and meters', async ({ page }) => {
