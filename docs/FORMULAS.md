@@ -1,6 +1,6 @@
 # The math behind Room Analyzer
 
-These are the formulas the app uses, with distances in meters. The examples use its sample club: 15 × 10 × 4 m, at 20 °C. Open **The math** at the bottom of the app to see them worked with your own room.
+These are the formulas the app uses, with distances in meters. The examples use its sample club: 49.2 × 32.8 × 13.1 ft (15 × 10 × 4 m), at 68 °F (20 °C). Open **The math** at the bottom of the app to see them worked with your own room.
 
 This file is made from `src/advice/formulas.ts`, and a test keeps the two the same.
 
@@ -13,10 +13,10 @@ This file is made from `src/advice/formulas.ts`, and a test keeps the two the sa
 Sound travels a little faster in warm air. Pitches and delays both depend on it.
 
 ```text
-speed = 331.3 × √(1 + temperature in °C / 273.15)
+speed = 331.3 × √(1 + (temperature in °F − 32) / 491.67)
 ```
 
-**Example:** At 20 °C: 331.3 × √(1 + 20 / 273.15) = 343.2 m/s.
+**Example:** At 68 °F (20 °C): 331.3 × √(1 + (68 − 32) / 491.67) = 343.2 m/s, or 1126 ft/s.
 
 **Source:** [Omni Calculator, Speed of sound](https://omnicalculator.com/physics/speed-of-sound)
 
@@ -30,7 +30,7 @@ Sound bouncing between facing walls builds up at certain pitches. Bigger rooms b
 pitch = (speed / 2) × √((x / length)² + (y / width)² + (z / height)²)
 ```
 
-**Example:** Your floor and ceiling are 4 m apart. With x = 0, y = 0 and z = 1, that is (343.2 / 2) × (1 / 4) = 42.9 Hz.
+**Example:** Your floor and ceiling are 13.1 ft (4 m) apart. With x = 0, y = 0 and z = 1, that is (343.2 / 2) × (1 / 4) = 42.9 Hz.
 
 **Source:** [Sengpiel Audio, Room modes calculator](https://sengpielaudio.com/calculator-roommodes.htm)
 
@@ -42,7 +42,7 @@ A standing wave is loudest at the walls and nearly silent at spots in between. T
 loudness = |cos(π × x × distance / length)|, multiplied for all three directions
 ```
 
-**Example:** At ear height in the audience, 1.6 m above the floor, the 42.9 Hz wave has 31% of its full pressure.
+**Example:** At ear height in the audience, 5.2 ft (1.6 m) above the floor, the 42.9 Hz wave has 31% of its full pressure.
 
 **Source:** Follows from the standing wave formula, for hard, parallel walls
 
@@ -54,7 +54,7 @@ A subwoofer placed at a quiet spot barely sets that wave off, which is why movin
 distance from the wall = (1, 3, 5…) × length / (2 × x)
 ```
 
-**Example:** The 42.9 Hz wave between your floor and ceiling is quietest 2 m above the floor.
+**Example:** The 42.9 Hz wave between your floor and ceiling is quietest 6.6 ft (2 m) above the floor.
 
 **Source:** Follows from the loudness formula above, where the cosine is zero
 
@@ -130,7 +130,7 @@ The closer speaker is heard first. Delaying it by this much lets both arrive tog
 delay in ms = 1000 × (far distance − near distance) / speed
 ```
 
-**Example:** In your room, a speaker 1 m closer arrives 1000 × 1 / 343.2 = 2.9 ms early.
+**Example:** In your room, a speaker 3.3 ft (1 m) closer arrives 1000 × 1 / 343.2 = 2.9 ms early.
 
 **Source:** Follows from the speed of sound
 
@@ -154,7 +154,7 @@ Bass travels backward too, bounces off the wall and returns out of step. EQ can�
 pitch = speed / (4 × distance to the wall)
 ```
 
-**Example:** A speaker 1 m from the wall loses 343.2 / (4 × 1) = 85.8 Hz.
+**Example:** A speaker 3.3 ft (1 m) from the wall loses 343.2 / (4 × 1) = 85.8 Hz.
 
 **Source:** [Genelec, Back wall cancellation](https://support.genelec.com/hc/en-us/articles/360013434539-I-am-not-getting-enough-bass-do-I-have-a-backwall-cancellation)
 
@@ -166,7 +166,7 @@ A wall acts like a mirror. The app places a mirror image of the speaker behind i
 level in dB = 20 × log₁₀(direct distance / bounced distance)
 ```
 
-**Example:** Left main is 7.44 m from the middle of the audience. Its ceiling bounce arrives 2.7 ms later and 1.0 dB quieter, before counting what the ceiling absorbs.
+**Example:** Left main is 24.4 ft (7.44 m) from the middle of the audience. Its ceiling bounce arrives 2.7 ms later and 1.0 dB quieter, before counting what the ceiling absorbs.
 
 **Source:** [Allen and Berkley, Image method for efficiently simulating small-room acoustics, J. Acoust. Soc. Am. 65, 943–950 (1979)](https://doi.org/10.1121/1.382599)
 
@@ -230,7 +230,7 @@ Both speakers play in one recording, so the unknown delay in the computer cancel
 gap in ms = 1000 × (right arrival − left arrival) / sample rate
 ```
 
-**Example:** At 48,000 samples per second, a gap of 48 samples is 1 ms, or 0.34 m of travel.
+**Example:** At 48,000 samples per second, a gap of 48 samples is 1 ms, or 1.1 ft (0.34 m) of travel.
 
 **Source:** This app’s own method, built on the sweep and response above
 
