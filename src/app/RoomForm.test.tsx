@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_MEASUREMENTS } from '../advice/measured';
 import { demoVenue } from '../data/demoVenue';
 import { App } from './App';
 import { exportProject } from './storage';
@@ -56,7 +57,7 @@ it('keeps the current project when a file can’t be opened', async () => {
 it('opens a project and can undo it', async () => {
   const user = userEvent.setup();
   render(<App />);
-  const text = exportProject({ ...demoVenue, name: 'The Basement' });
+  const text = exportProject({ venue: { ...demoVenue, name: 'The Basement' }, measurements: NO_MEASUREMENTS });
   await user.upload(screen.getByLabelText('Open project'), new File([text], 'venue.json', { type: 'application/json' }));
   const name = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Venue name' }).value;
   await vi.waitFor(() => expect(name()).toBe('The Basement'));
@@ -86,7 +87,7 @@ it('says so when the browser won’t save', () => {
 });
 
 it('reopens the autosaved room', () => {
-  localStorage.setItem('room-analyzer.project', exportProject({ ...demoVenue, name: 'Saved hall' }));
+  localStorage.setItem('room-analyzer.project', exportProject({ venue: { ...demoVenue, name: 'Saved hall' }, measurements: NO_MEASUREMENTS }));
   render(<App />);
   expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Venue name' }).value).toBe('Saved hall');
 });

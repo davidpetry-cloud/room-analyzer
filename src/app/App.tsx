@@ -10,15 +10,17 @@ import { ProblemList } from './ProblemList';
 import { ResponseGraph } from './ResponseGraph';
 import { RoomForm } from './RoomForm';
 import { RoomView } from './RoomView';
-import { autosave, exportProject, importProject, loadAutosave } from './storage';
+import { NO_MEASUREMENTS } from '../advice/measured';
+import { autosave, exportProject, importProject, loadAutosave, type Project } from './storage';
 import { defaultUnits, type Units } from './units';
 
-type Notice = { kind: 'info' | 'error'; text: string; undo?: Venue };
+type Notice = { kind: 'info' | 'error'; text: string; undo?: Project };
 
 const roomName = (venue: Venue) => venue.name.trim() || 'the previous room';
 
-function download(venue: Venue) {
-  const url = URL.createObjectURL(new Blob([exportProject(venue)], { type: 'application/json' }));
+function download(project: Project) {
+  const { venue } = project;
+  const url = URL.createObjectURL(new Blob([exportProject(project)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = `${venue.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() || 'room'}.json`;
@@ -28,9 +30,11 @@ function download(venue: Venue) {
 
 export function App() {
   const [saved] = useState(loadAutosave);
-  const [venue, setVenue] = useState<Venue>(saved.venue ?? demoVenue);
+  const [project, setProject] = useState<Project>(saved.project ?? { venue: demoVenue, measurements: NO_MEASUREMENTS });
+  const { venue } = project;
+  const setVenue = (next: Venue) => setProject((p) => ({ ...p, venue: next }));
   const [units, setUnits] = useState<Units>(saved.units ?? defaultUnits(navigator.language));
-  const [canSave, setCanSave] = useState(() => autosave(venue, units));
+  const [canSave, setCanSave] = useState(() => autosave(project, units));
   const [notice, setNotice] = useState<Notice | null>(null);
   /** Changes whenever a whole project is swapped in, so half-typed fields are dropped. */
   const [revision, setRevision] = useState(0);
@@ -68,22 +72,22 @@ export function App() {
   }, [countText]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setCanSave(autosave(venue, units)), 500);
+    const timer = setTimeout(() => setCanSave(autosave(project, units)), 500);
     return () => clearTimeout(timer);
-  }, [venue, units]);
+  }, [project, units]);
 
   /** Swaps in a whole room and always keeps the way back to the one it replaces. */
-  const replace = (next: Venue, text: string) => {
-    setVenue(next);
+  const replace = (next: Project, text: string) => {
+    setProject(next);
     setRevision((r) => r + 1);
-    setNotice({ kind: 'info', text, undo: venue });
+    setNotice({ kind: 'info', text, undo: project });
   };
 
   const setupHeading = useRef<HTMLHeadingElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const open = async (file: File) => {
     const result = importProject(await file.text().catch(() => ''));
-    if (result.ok) replace(result.venue, `Opened ${result.venue.name || 'project'}.`);
+    if (result.ok) replace(result.project, `Opened ${result.project.venue.name || 'project'}.`);
     else setNotice((n) => ({ ...n, kind: 'error', text: `${file.name} can’t be opened. ${result.reason}` }));
     fileInput.current!.value = '';
   };
@@ -93,13 +97,13 @@ export function App() {
       <header className="top">
         <h1>Room Analyzer</h1>
         <div className="actions">
-          <button type="button" onClick={() => replace(emptyVenue, 'Started a new room.')}>New room</button>
-          <button type="button" onClick={() => replace(demoVenue, 'Loaded the sample room.')}>Load sample room</button>
+          <button type="button" onClick={() => replace({ venue: emptyVenue, measurements: NO_MEASUREMENTS }, 'Started a new room.')}>New room</button>
+          <button type="button" onClick={() => replace({ venue: demoVenue, measurements: NO_MEASUREMENTS }, 'Loaded the sample room.')}>Load sample room</button>
           <label className="button file">
             Open project
             <input ref={fileInput} type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && void open(e.target.files[0])} />
           </label>
-          <button type="button" onClick={() => download(venue)}>Export project</button>
+          <button type="button" onClick={() => download(project)}>Export project</button>
         </div>
         <fieldset className="units">
           <legend className="sr-only">Units</legend>
@@ -116,8 +120,8 @@ export function App() {
         <div className={`notice ${notice.kind}`}>
           <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
           {notice.undo && (
-            <button type="button" onClick={() => replace(notice.undo!, `Went back to ${roomName(notice.undo!)}.`)}>
-              Go back to {roomName(notice.undo)}
+            <button type="button" onClick={() => replace(notice.undo!, `Went back to ${roomName(notice.undo!.venue)}.`)}>
+              Go back to {roomName(notice.undo.venue)}
             </button>
           )}
           <button type="button" className="quiet" onClick={() => { setupHeading.current?.focus(); setNotice(null); }}>Dismiss</button>

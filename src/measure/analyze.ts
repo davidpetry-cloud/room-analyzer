@@ -72,7 +72,7 @@ export function analyzeSeat(
       levelDb: (calibration ? applyCalibration(raw, calibration) : raw).map(round),
       phaseDeg: phase(impulse, arrival, sampleRate, raw).map((v) => (v === null ? null : round(v))),
       impulse: impulsePicture(impulse, arrival, sampleRate),
-      waterfall: { ...fall, hz: fall.hz.map(round), db: fall.db.map((slice) => slice.map(round)) },
+      waterfall: { ...fall, db: fall.db.map((slice) => slice.map(round)) },
       decay: Object.fromEntries(
         Object.entries(decay).map(([band, d]) => [band, d && { ...d, seconds: round(d.seconds) }]),
       ) as Record<Band, MeasuredDecay>,

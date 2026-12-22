@@ -70,9 +70,9 @@ export function phase(impulse: Float64Array, arrival: number, sampleRate: number
 
 /** How the sound left in the room changes over time. Each slice starts 50 ms after the one before. */
 export type Waterfall = { stepMs: 50; hz: number[]; db: number[][] };
-const SLICES = 16;
+export const SLICES = 16;
 const STEP_MS = 50;
-const WATERFALL_HZ = Array.from({ length: 60 }, (_, i) => 20 * 2 ** (i / 6));
+export const WATERFALL_HZ: number[] = Array.from({ length: 60 }, (_, i) => Math.round(2000 * 2 ** (i / 6)) / 100);
 
 export function waterfall(impulse: Float64Array, arrival: number, sampleRate: number): Waterfall {
   const raw = Array.from({ length: SLICES }, (_, k) => {

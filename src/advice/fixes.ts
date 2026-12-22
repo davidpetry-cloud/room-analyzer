@@ -21,8 +21,8 @@ export type Fix = {
   panelAreaM2?: number;
 };
 
-const FIRE = 'Check that materials meet local fire rules for public venues.';
-const RIGGER = 'Have a qualified rigger install anything overhead.';
+export const FIRE = 'Check that materials meet local fire rules for public venues.';
+export const RIGGER = 'Have a qualified rigger install anything overhead.';
 /** Beyond this depth an ordinary porous absorber stops being practical. */
 const MAX_POROUS_DEPTH_M = 0.6;
 /** A speaker can reasonably be raised this high. */
