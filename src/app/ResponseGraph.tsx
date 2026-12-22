@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useState, type PointerEvent } from 'react';
 import type { Point } from '../acoustics/response';
 import type { Problem } from '../advice/problems';
-import { playCurve } from './sonify';
+import { linePath, relative, scale } from './chart';
+import { Listen } from './Listen';
 import { useWidth } from './useWidth';
 
 type Props = { points: Point[] | null; problems: Problem[]; selectedId?: string | undefined };
@@ -10,12 +11,7 @@ const HEIGHT = 240;
 const PAD = { left: 44, right: 12, top: 28, bottom: 34 };
 const TICKS = [20, 30, 40, 50, 60, 80, 100, 150, 200, 300];
 const THIRD_OCTAVES = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315];
-const LISTEN_S = 5;
 
-const relative = (db: number) => {
-  const rounded = Math.round(db);
-  return rounded === 0 ? 'average level' : `${Math.abs(rounded)} dB ${rounded > 0 ? 'above' : 'below'} average`;
-};
 const nearest = (points: Point[], hz: number) =>
   points.reduce((best, p) => (Math.abs(p.hz - hz) < Math.abs(best.hz - hz) ? p : best));
 
@@ -27,18 +23,6 @@ export function ResponseGraph({ points, problems, selectedId }: Props) {
 function Graph({ points, problems, selectedId }: Props & { points: Point[] }) {
   const [box, width] = useWidth<HTMLDivElement>(640);
   const [hover, setHover] = useState<Point | null>(null);
-  const [stop, setStop] = useState<(() => void) | null>(null);
-  const stopRef = useRef(stop);
-  stopRef.current = stop;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && stopRef.current?.();
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      stopRef.current?.();
-    };
-  }, []);
 
   const loudest = points.reduce((a, b) => (b.db > a.db ? b : a));
   const quietest = points.reduce((a, b) => (b.db < a.db ? b : a));
@@ -47,22 +31,17 @@ function Graph({ points, problems, selectedId }: Props & { points: Point[] }) {
   const top = Math.max(12, Math.ceil(loudest.db / 6) * 6);
   const bottom = -30;
 
-  const x = (hz: number) => PAD.left + (Math.log(hz / minHz) / Math.log(maxHz / minHz)) * (width - PAD.left - PAD.right);
-  const y = (db: number) => PAD.top + ((top - Math.max(db, bottom)) / (top - bottom)) * (HEIGHT - PAD.top - PAD.bottom);
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.hz).toFixed(1)} ${y(p.db).toFixed(1)}`).join('');
+  const across = scale(minHz, maxHz, PAD.left, width - PAD.right, true);
+  const down = scale(top, bottom, PAD.top, HEIGHT - PAD.bottom);
+  const x = across.at;
+  const y = (db: number) => down.at(Math.max(db, bottom));
+  const line = linePath(points.map((p) => ({ x: p.hz, y: p.db })), x, y);
   const levels = Array.from({ length: Math.floor((top - bottom) / 12) + 1 }, (_, i) => 12 - i * 12).filter((v) => v >= bottom);
   const waves = problems.filter((p) => p.kind === 'standingWave' && p.hz! >= minHz && p.hz! <= maxHz);
   const chosen = waves.find((p) => p.id === selectedId);
 
   const track = (e: PointerEvent<SVGSVGElement>) => {
-    const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    const share = (px - PAD.left) / (width - PAD.left - PAD.right);
-    setHover(nearest(points, minHz * (maxHz / minHz) ** Math.min(1, Math.max(0, share))));
-  };
-  const listen = () => {
-    if (stop) return stop();
-    const cancel = playCurve(points, LISTEN_S, () => setStop(null));
-    setStop(() => cancel);
+    setHover(nearest(points, across.invert(e.clientX - e.currentTarget.getBoundingClientRect().left)));
   };
 
   return (
@@ -116,10 +95,7 @@ function Graph({ points, problems, selectedId }: Props & { points: Point[] }) {
         </p>
       )}
       <p className="graph-note">Small ticks along the bottom mark predicted standing waves. Levels are relative, not loudness readings.</p>
-      <div className="listen">
-        <button type="button" onClick={listen}>{stop ? 'Stop' : 'Listen to this graph'}</button>
-        <p>Plays a quiet {LISTEN_S}-second tone from low to high pitch on the graph. A higher tone means louder bass. Press Escape to stop.</p>
-      </div>
+      <Listen points={points} louder="louder bass" />
       <details className="data-table">
         <summary>Show as a table</summary>
         <table>

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Venue } from '../../acoustics/types';
-import type { Measurements } from '../../advice/measured';
+import { measuredFindings, type Measurements } from '../../advice/measured';
 import { canMeasure } from '../../audio/microphone';
 import type { Units } from '../units';
 import { Findings } from './Findings';
+import { SeatGraphs } from './SeatGraphs';
 import { SeatList } from './SeatList';
 import { SetUp } from './SetUp';
 import { TimingPanel } from './TimingPanel';
@@ -14,6 +15,7 @@ type Props = { venue: Venue; units: Units; measurements: Measurements; onChange:
 export function MeasureView({ venue, units, measurements, onChange }: Props) {
   const [able] = useState(canMeasure);
   const m = useMeasuring(venue, onChange);
+  const { findings, notes } = useMemo(() => measuredFindings(measurements, venue, units), [measurements, venue, units]);
   const heading = useRef<HTMLHeadingElement>(null);
   const stop = useRef<HTMLButtonElement>(null);
 
@@ -49,8 +51,14 @@ export function MeasureView({ venue, units, measurements, onChange }: Props) {
         <TimingPanel pairs={measurements.pairs} m={m} canMeasure={able} onRemove={remove('pairs')} />
       </section>
       <section className="panel" aria-labelledby="findings-title">
-        <Findings measurements={measurements} venue={venue} units={units} />
+        <Findings findings={findings} notes={notes} empty={!measurements.seats.length && !measurements.pairs.length} />
       </section>
+      {measurements.seats.length > 0 && (
+        <section className="panel" aria-labelledby="graphs-title">
+          <h2 id="graphs-title">Graphs</h2>
+          <SeatGraphs seats={measurements.seats} findings={findings} quiet={isRunning || m.checking} />
+        </section>
+      )}
 
       <div className={running || message ? 'dock open' : 'dock'}>
         {running && (

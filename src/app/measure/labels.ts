@@ -1,6 +1,9 @@
 import type { Source } from '../../measure/analyze';
+import type { Output } from '../../measure/types';
 
 export const SOURCE_LABELS: Record<Source, string> = { measured: 'Measured', simulated: 'Simulated' };
+
+export const OUTPUTS: Record<Output, string> = { both: 'Both speakers', left: 'Left speaker', right: 'Right speaker' };
 
 export const newId = () => `m${Date.now().toString(36)}`;
 

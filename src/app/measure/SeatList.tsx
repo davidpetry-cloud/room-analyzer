@@ -3,10 +3,8 @@ import type { SeatResult } from '../../measure/analyze';
 import type { Output } from '../../measure/types';
 import { SelectField, TextField } from '../fields';
 import { MAX_SEATS } from '../limits';
-import { newId, nextName, SOURCE_LABELS } from './labels';
+import { newId, nextName, OUTPUTS, SOURCE_LABELS } from './labels';
 import type { Measuring } from './useMeasuring';
-
-const OUTPUTS: Record<Output, string> = { both: 'Both speakers', left: 'Left speaker', right: 'Right speaker' };
 
 type Props = { seats: SeatResult[]; m: Measuring; canMeasure: boolean; onRemove: (id: string) => void };
 

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { Microphone } from '../../audio/microphone';
+import type { Check, Microphone } from '../../audio/microphone';
 import { LEVELS_DBFS } from '../../measure/types';
 import { SelectField } from '../fields';
 import type { Measuring } from './useMeasuring';
@@ -10,6 +10,8 @@ const EFFECTS: [keyof Microphone['processing'], string][] = [
   ['noise', 'noise suppression'],
   ['gain', 'automatic gain'],
 ];
+const named = (mic: Microphone, state: Check) => EFFECTS.filter(([key]) => mic.processing[key] === state).map(([, name]) => name);
+const inWords = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 export function SetUp({ m }: { m: Measuring }) {
@@ -19,6 +21,7 @@ export function SetUp({ m }: { m: Measuring }) {
   const micHeading = useRef<HTMLHeadingElement>(null);
   const busy = m.running !== null;
   const { mic, level } = m;
+  const unknown = mic ? named(mic, 'unknown') : [];
 
   const setLevel = (next: number) => {
     m.setLevel(next);
@@ -45,16 +48,12 @@ export function SetUp({ m }: { m: Measuring }) {
               <p>{mic.label}</p>
             )}
             <ul className="field-hint">
-              {EFFECTS.map(([key, name]) => {
-                if (mic.processing[key] === 'off') return null;
-                return (
-                  <li key={key}>
-                    {mic.processing[key] === 'on'
-                      ? `${capital(name)} is still on, so results may be wrong. Turn it off in your computer’s sound settings, or try another microphone.`
-                      : `This browser can’t confirm that ${name} is off. If results look odd, try Chrome, Edge or Firefox.`}
-                  </li>
-                );
-              })}
+              {named(mic, 'on').map((name) => (
+                <li key={name}>{`${capital(name)} is still on, so results may be wrong. Turn it off in your computer’s sound settings, or try another microphone.`}</li>
+              ))}
+              {unknown.length > 0 && (
+                <li>{`This browser can’t confirm that ${inWords.format(unknown)} ${unknown.length > 1 ? 'are' : 'is'} off. If results look odd, try Chrome, Edge or Firefox.`}</li>
+              )}
             </ul>
             <button type="button" onClick={() => { micHeading.current?.focus(); m.stop(); m.turnOff(); }}>Turn off</button>
           </>

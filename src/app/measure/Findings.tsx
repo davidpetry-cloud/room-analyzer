@@ -1,11 +1,7 @@
-import { measuredFindings, type Measurements } from '../../advice/measured';
-import type { Venue } from '../../acoustics/types';
-import type { Units } from '../units';
+import type { Finding } from '../../advice/measured';
 
-export function Findings({ measurements, venue, units }: { measurements: Measurements; venue: Venue; units: Units }) {
-  const { findings, notes } = measuredFindings(measurements, venue, units);
+export function Findings({ findings, notes, empty }: { findings: Finding[]; notes: string[]; empty: boolean }) {
   const toFix = findings.filter((f) => f.verdict !== 'Leave alone').length;
-  const empty = !measurements.seats.length && !measurements.pairs.length;
   return (
     <>
       <h2 id="findings-title">{empty ? 'What to fix' : toFix === 0 ? 'Nothing to fix so far' : `${toFix} to fix`}</h2>

@@ -83,6 +83,12 @@ it('shows that the microphone is on, and what the browser is doing to it', async
   expect(screen.queryByText('Microphone is on')).toBeNull();
 });
 
+it('sums up several unknown settings in one line', async () => {
+  vi.mocked(microphone.openMicrophone).mockResolvedValue({ ok: true, mic: { ...mic, processing: { echo: 'off', noise: 'unknown', gain: 'unknown' } } });
+  await ready();
+  expect(screen.getByText(/can’t confirm that noise suppression and automatic gain are off/)).toBeTruthy();
+});
+
 it('switches to another microphone', async () => {
   const { user } = await ready();
   await user.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'Built-in');
@@ -140,7 +146,7 @@ it.each(['unplugged', 'sampleRate', 'lost'] as const)('explains %s and keeps ear
   await user.click(button('Measure this seat'));
   await finish({ ok: false, reason });
   expect(screen.getByRole('alert').textContent).toBe(MESSAGES[reason]);
-  expect(screen.getByText('Bar')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Bar' })).toBeTruthy();
 });
 
 it.each(['silent', 'clipped', 'noisy'] as const)('refuses a %s recording and says what to do', async (reason) => {
@@ -212,7 +218,7 @@ it('explains that phones can’t measure, but still shows results', () => {
   render(<Page start={{ seats: [seat('a', 'Bar')], pairs: [] }} />);
   expect(screen.getByText(/Measuring needs a laptop or desktop/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Turn on microphone' })).toBeNull();
-  expect(screen.getByText('Bar')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Bar' })).toBeTruthy();
 });
 
 it('turns everything off when the view closes', async () => {

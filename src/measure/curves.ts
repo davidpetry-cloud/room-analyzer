@@ -82,3 +82,11 @@ export function waterfall(impulse: Float64Array, arrival: number, sampleRate: nu
   const loudest = Math.max(...raw[0]);
   return { stepMs: STEP_MS, hz: WATERFALL_HZ, db: raw.map((slice) => slice.map((v) => v - loudest)) };
 }
+
+/** Slices in the first 300 ms, where the fall is clearest. */
+const RING_SLICES = 6;
+
+/** Seconds each waterfall pitch would take to fall 60 dB, going by how far it fell at first. */
+export function ringTimes({ db, stepMs }: Waterfall): number[] {
+  return db[0].map((start, i) => (60 * RING_SLICES * (stepMs / 1000)) / Math.max(0.1, start - db[RING_SLICES][i]));
+}

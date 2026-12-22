@@ -3,8 +3,8 @@ import type { PeakFilter } from '../acoustics/eq';
 import type { Band, Venue } from '../acoustics/types';
 import { formatArea, type Units } from '../app/units';
 import type { PairResult, SeatResult } from '../measure/analyze';
-import { median } from '../measure/curves';
-import type { Side } from '../measure/types';
+import { median, ringTimes, WATERFALL_HZ } from '../measure/curves';
+import type { Output, Side } from '../measure/types';
 import { FIRE, RIGGER } from './fixes';
 import { findDips, LEAST_SEATS, suggestCuts } from './peaks';
 import { DECAY_TARGET } from './problems';
@@ -22,7 +22,9 @@ export type Finding = {
   action: string;
   limits: string;
   safety: string[];
+  /** The cut, and the speakers it was measured from. */
   eq?: PeakFilter;
+  output?: Output;
   delay?: { side: Side; ms: number };
 };
 type Draft = Omit<Finding, 'label'>;
@@ -44,15 +46,10 @@ function averageDecay(seats: SeatResult[], bands: Band[]): number | undefined {
   return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : undefined;
 }
 
-/** How long one pitch rings, from how far it fell in the first 300 ms after the direct sound. */
+/** How long one pitch rings, in the middle seat. */
 function ringS(seats: SeatResult[], hz: number): number {
-  const later = 6;
-  return median(
-    seats.map(({ waterfall: { hz: pitches, db, stepMs } }) => {
-      const at = pitches.reduce((best, p, i) => (Math.abs(Math.log(p / hz)) < Math.abs(Math.log(pitches[best] / hz)) ? i : best), 0);
-      return (60 * later * (stepMs / 1000)) / Math.max(0.1, db[0][at] - db[later][at]);
-    }),
-  );
+  const at = WATERFALL_HZ.reduce((best, p, i) => (Math.abs(Math.log(p / hz)) < Math.abs(Math.log(WATERFALL_HZ[best] / hz)) ? i : best), 0);
+  return median(seats.map((s) => ringTimes(s.waterfall)[at]));
 }
 
 function decayFindings(seats: SeatResult[], venue: Venue, units: Units): { drafts: Draft[]; notes: string[]; mid: number } {
@@ -130,6 +127,7 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): Dra
       limits: `${rings ? 'EQ can’t shorten the ringing, so treat the room first. ' : ''}The cut applies to every seat, including any where the pitch wasn’t too loud.${uncalibrated}`,
       safety: [],
       eq,
+      output,
     });
   }
 

@@ -315,3 +315,23 @@ tbody th { font-weight: 400; }
 @media (min-width: 80rem) {
   .measure { grid-template-columns: 19rem minmax(0, 1fr); }
 }
+
+/* Measurement graphs */
+.graphs { display: grid; gap: 2.25rem; margin-top: 0.75rem; }
+.graphs .graph { min-width: 0; }
+.pickers { max-width: 32rem; }
+.plot { position: relative; }
+.plot .tooltip { top: 1.75rem; }
+.curve.other { stroke: var(--control-edge); stroke-width: 1; opacity: 0.7; }
+.curve.picked { stroke: var(--amber); stroke-dasharray: 7 4; }
+.curve.thin { stroke-width: 1.25; }
+.slice-fill { fill: var(--panel); }
+.slice-line { fill: none; stroke: color-mix(in srgb, var(--congo) var(--share), var(--panel)); stroke-width: 1.5; stroke-linejoin: round; }
+.line-key { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.9375rem; }
+.line-key li { display: flex; align-items: center; gap: 0.5rem; }
+.line-key i { width: 1.75rem; border-top: 2px solid var(--congo); }
+.line-key i.picked { border-top: 2px dashed var(--amber); }
+.line-key i.other { border-top: 1px solid var(--control-edge); }
+.wide-table { overflow-x: auto; }
+.wide-table tbody th { white-space: nowrap; }
+.wide-table th, .wide-table td { padding-inline-end: 1rem; }
