@@ -50,6 +50,13 @@ describe('recordings that don’t contain the sweep', () => {
     expect(analyzeSeat(r, t, seat)).toEqual({ ok: false, reason: 'silent' });
   });
 
+  it.each([0.03, 0.3])('says sound was lost, not muted, when the computer stutters for %s s', (seconds) => {
+    const r = simulateRecording(t, { left: room(1), right: room(2) }, { noise: 1e-4, driftPpm: 0, seed: 2 });
+    const from = t.marks.sweep + 3 * FS;
+    r.samples.fill(0, from, from + seconds * FS);
+    expect(analyzeSeat(r, t, seat)).toEqual({ ok: false, reason: 'lost' });
+  });
+
   it('refuses timing when one side is only people talking', () => {
     const pt = pairTimeline(FS, -22);
     const r = simulateRecording({ ...pt, right: new Float32Array(pt.right.length) }, { left: room(1), right: room(2) }, { noise: 1e-4, driftPpm: 0, seed: 2 });
