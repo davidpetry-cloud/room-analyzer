@@ -55,7 +55,8 @@ export function playAndRecord(
   const run = async () => {
     if (track.readyState === 'ended') return unplugged();
     if (context.sampleRate < LEAST_RATE_HZ) return finish({ ok: false, reason: 'lowRate' });
-    if (stereo && context.destination.maxChannelCount < 2) return finish({ ok: false, reason: 'mono' });
+    // Some browsers say 0, which means they don't know. If both sides do mix, the result says they sound the same.
+    if (stereo && context.destination.maxChannelCount === 1) return finish({ ok: false, reason: 'mono' });
     track.addEventListener('ended', unplugged);
     await context.audioWorklet.addModule(`${import.meta.env.BASE_URL}recorder.js`);
     if (finished) return;

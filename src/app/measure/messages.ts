@@ -19,6 +19,6 @@ export const MESSAGES: Record<MicError | RunError | FailureReason, string> = {
   unheard: 'The microphone didn’t hear the sweep. Check that the speakers are on, the microphone isn’t muted, and the right one is chosen. On an audio interface, use input 1. Keep the room quiet, then repeat.',
   oneSide: 'Only one side was heard. Use Play left and Play right to check both speakers, then repeat.',
   noChirp: 'The test tone wasn’t heard clearly. Check that the left speaker is on, then repeat.',
-  drift: 'The timing between your microphone and speakers was unstable. Repeat, and use one audio interface for both if you can.',
+  drift: 'The timing between your microphone and speakers was unstable, so this measurement wasn’t saved. Close other busy apps, then repeat. Using one audio interface for both also helps.',
   subwoofer: 'One side has no treble, so it looks like a subwoofer. This version can’t time subwoofers reliably.',
 };
