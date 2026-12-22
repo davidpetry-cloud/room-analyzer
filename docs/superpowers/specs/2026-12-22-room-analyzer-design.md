@@ -29,7 +29,7 @@ The gap it fills **[call]**: existing measurement tools show graphs and leave th
 
 - Processing live audio. The user enters fixes into their own mixer or processor.
 - Audio restoration or spectral editing.
-- Full 3D wave simulation, or accurate modelling of curved, sloped or L-shaped rooms.
+- Full 3D wave simulation, or accurate modeling of curved, sloped or L-shaped rooms.
 - Calibrated loudness (SPL) readings. All levels are relative.
 - Structural, rigging, electrical or fire-safety advice.
 
@@ -132,7 +132,7 @@ Fixes are ranked in the order below unless the cause rules one out. Each shows w
 | **Delay** | Misaligned speakers | Delay the closer speaker. Show how alignment changes across seats. |
 | **EQ** | Peaks shared across seats | Cuts only |
 
-**EQ rules [call]:** up to 6 parametric cuts, up to -12 dB each, Q from 1 to 10. Cuts come only from peaks shared by at least two thirds of 3 or more seats, because one seat alone produced false peaks in simulated healthy rooms. Narrow cuts are limited to below 200 Hz, or the Schroeder frequency if that is higher. Nothing is boosted. A dip that is narrow and changes between seats is labelled "cancellation: don't EQ this". Long decay never receives EQ as its only fix.
+**EQ rules [call]:** up to 6 parametric cuts, up to -12 dB each, Q from 1 to 10. Cuts come only from peaks shared by at least two thirds of 3 or more seats, because one seat alone produced false peaks in simulated healthy rooms. Narrow cuts are limited to below 200 Hz, or the Schroeder frequency if that is higher. Nothing is boosted. A dip that is narrow and changes between seats is labeled "cancellation: don't EQ this". Long decay never receives EQ as its only fix.
 
 **Safety notes** appear with the relevant fix: overhead items need a qualified rigger, and materials in a public venue must meet local fire rules.
 

@@ -186,7 +186,7 @@ function wallFixes(problem: Problem, analysis: Analysis, units: Units): Fix[] {
       recommended: true,
       action: `Move these speakers within ${formatLength(analysis.c / 1200, units)} of the ${walls}, or more than ${formatLength(analysis.c / 160, units)} away.`,
       effect: 'Pushes the cancellation above 300 Hz, where it is easier to absorb, or below 40 Hz, where most mains don’t play.',
-      limits: 'Don’t EQ this. Boosting a cancelled pitch wastes power and can overload the speaker.',
+      limits: 'Don’t EQ this. Boosting a canceled pitch wastes power and can overload the speaker.',
       safety: [],
     },
     {

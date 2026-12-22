@@ -139,9 +139,9 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): Dra
             id: `dip-${output}-${hz.toFixed(0)}`,
             verdict: 'Leave alone',
             title: `Weak spot at ${pitch} in most seats${from}`,
-            why: 'The speakers themselves may be weak here, or two of them may be cancelling each other.',
+            why: 'The speakers themselves may be weak here, or two of them may be canceling each other.',
             action: 'Don’t boost it. Check the crossover, the polarity, and how far the speakers are from the wall behind them.',
-            limits: `Boosting a cancelled pitch wastes power and can overload the speaker.${uncalibrated}`,
+            limits: `Boosting a canceled pitch wastes power and can overload the speaker.${uncalibrated}`,
             safety: [],
           }
         : {
@@ -150,7 +150,7 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): Dra
             title: `Cancellation at ${pitch} in some seats${from}`,
             why: 'Direct and reflected sound cancel each other there. It changes from seat to seat, so it comes from the room, not the speaker.',
             action: 'Don’t boost it with EQ. If it matters, move the speaker or the seat, or treat the nearest hard wall.',
-            limits: 'Boosting a cancelled pitch wastes power and can overload the speaker.',
+            limits: 'Boosting a canceled pitch wastes power and can overload the speaker.',
             safety: [],
           },
     );

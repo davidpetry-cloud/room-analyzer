@@ -11,7 +11,7 @@ const EFFECTS: [keyof Microphone['processing'], string][] = [
   ['gain', 'automatic gain'],
 ];
 const named = (mic: Microphone, state: Check) => EFFECTS.filter(([key]) => mic.processing[key] === state).map(([, name]) => name);
-const inWords = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+const inWords = new Intl.ListFormat('en-US', { type: 'conjunction' });
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 export function SetUp({ m }: { m: Measuring }) {

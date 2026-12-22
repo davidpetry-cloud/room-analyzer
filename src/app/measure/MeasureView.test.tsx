@@ -134,7 +134,7 @@ it('stops on Escape and saves nothing', async () => {
   expect(screen.getByRole('status').textContent).toContain('Stopped. Nothing was saved.');
 });
 
-it('can be cancelled while the result is being worked out', async () => {
+it('can be canceled while the result is being worked out', async () => {
   let done!: (r: { ok: true; seat: SeatResult }) => void;
   vi.mocked(analysis.analyzeSeatInWorker).mockReturnValue(new Promise((r) => (done = r)));
   const { user } = await ready();

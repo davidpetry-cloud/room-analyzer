@@ -23,11 +23,11 @@ Run all three checks before calling a change done. `/check` does this.
 
 - **Privacy:** nothing leaves the device. No analytics, remote fonts, outside requests or accounts. Don't loosen the content security policy in `vite.config.ts` without the owner's agreement.
 - **Sources:** never fill in an absorption value, decay target, panel angle or instrument range from memory. Cite a published source beside the data, or leave it out and say so.
-- **Honest advice:** predictions are labeled estimates. EQ only cuts, never boosts, with at most six cuts. Cancelled pitches are never EQ'd. Anything hung overhead mentions a qualified rigger.
+- **Honest advice:** predictions are labeled estimates. EQ only cuts, never boosts, with at most six cuts. Canceled pitches are never EQ'd. Anything hung overhead mentions a qualified rigger.
 - **Microphone and sound:** the microphone turns on only from a button press and turns off when the view closes. Never save, export or log audio. Sweeps start at -40 dBFS, only the user raises the level, and Stop and Escape always work.
 - **Measured advice:** EQ needs at least 3 seats measured with the same speakers. Never average simulated and real results. The live view never suggests EQ.
 - **Accessibility:** WCAG 2.2 AA. Everything works by keyboard, color is never the only signal, and it stays usable at 360 px wide.
 - **Tests first:** write a failing test before changing behavior.
-- **Wording:** plain language, sentence case, no jargon without an explanation.
+- **Wording:** American English spelling, plain language, sentence case, no jargon without an explanation.
 - **Dependencies:** ask before adding one. `.npmrc` blocks install scripts on purpose.
 - Never commit secrets, or an exported project for a real venue.

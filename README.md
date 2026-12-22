@@ -12,7 +12,7 @@ Describe a venue, and Room Analyzer predicts the sound problems it is likely to 
 ## What it finds
 
 - **Standing waves:** which notes boom, where they are loud, and which instruments set them off
-- **Missing sound:** pitches cancelled by a wall near a speaker
+- **Missing sound:** pitches canceled by a wall near a speaker
 - **Echoes:** flutter between hard walls, and late echoes from far ones
 - **Lingering sound:** a room, or just its bass, that takes too long to go quiet
 - **Timing:** speakers that reach the audience at different times, and the delay to add

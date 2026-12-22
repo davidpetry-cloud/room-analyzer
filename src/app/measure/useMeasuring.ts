@@ -36,7 +36,7 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
   const [message, setMessage] = useState<Message | null>(null);
 
   const open = useRef<Microphone | null>(null);
-  /** Stops the current run. Also marks it as cancelled, so a late result is dropped. */
+  /** Stops the current run. Also marks it as canceled, so a late result is dropped. */
   const cancel = useRef<(() => void) | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -97,20 +97,20 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
     done: string,
   ): Promise<boolean> {
     if (!mic || cancel.current) return false;
-    let cancelled = false;
+    let canceled = false;
     setMessage(null);
     setRunning({ what, share: 0, working: false });
-    const playing = playAndRecord(mic, build, (share) => !cancelled && setRunning((r) => r && { ...r, share }), stereo);
+    const playing = playAndRecord(mic, build, (share) => !canceled && setRunning((r) => r && { ...r, share }), stereo);
     const stopped = new Promise<{ ok: false; reason: 'stopped' }>((resolve) => {
       cancel.current = () => {
-        cancelled = true;
+        canceled = true;
         playing.stop();
         resolve({ ok: false, reason: 'stopped' });
       };
     });
     const work = async () => {
       const recorded = await playing.result;
-      if (!recorded.ok || cancelled) return recorded.ok ? stopped : recorded;
+      if (!recorded.ok || canceled) return recorded.ok ? stopped : recorded;
       setRunning({ what, share: 1, working: true });
       return analyze(recorded);
     };
@@ -152,9 +152,9 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
 
   const loadSample = async () => {
     if (cancel.current) return;
-    let cancelled = false;
+    let canceled = false;
     cancel.current = () => {
-      cancelled = true;
+      canceled = true;
       cancel.current = null;
       if (!alive.current) return;
       setRunning(null);
@@ -163,7 +163,7 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
     setMessage(null);
     setRunning({ what: 'Preparing sample measurements', share: 1, working: true });
     const sample = await sampleInWorker().catch(() => null);
-    if (cancelled) return;
+    if (canceled) return;
     cancel.current = null;
     setRunning(null);
     if (sample) onSample(sample);
