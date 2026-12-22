@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Venue } from '../acoustics/types';
 import { lowResponse } from '../acoustics/response';
@@ -7,18 +7,42 @@ import { demoVenue } from '../data/demoVenue';
 import { NO_MEASUREMENTS, type Measurements } from '../advice/measured';
 import { emptyVenue } from '../data/emptyVenue';
 import { FixPanel } from './FixPanel';
+import { HelpView } from './HelpView';
 import { MeasureView } from './measure/MeasureView';
 import { MAX_SEATS } from './limits';
+import { Menu } from './Menu';
 import { ProblemList } from './ProblemList';
 import { ResponseGraph } from './ResponseGraph';
 import { RoomForm } from './RoomForm';
 import { RoomView } from './RoomView';
 import { autosave, exportProject, importProject, loadAutosave, type Project } from './storage';
+import { applyTheme, loadTheme, THEMES } from './theme';
 import { defaultUnits, type Units } from './units';
 
-type View = 'predict' | 'measure';
-const viewFromLink = (): View => (location.hash === '#measure' ? 'measure' : 'predict');
+const VIEWS = [['predict', 'Predict'], ['measure', 'Measure'], ['help', 'How to use']] as const;
+type View = (typeof VIEWS)[number][0];
+const viewFromLink = (): View => VIEWS.find(([id]) => location.hash === `#${id}`)?.[0] ?? 'predict';
 const focusView = () => document.querySelector<HTMLElement>('main h2')?.focus();
+
+const UNITS = [['ft', 'Feet'], ['m', 'Meters']] as const;
+
+type ChoiceProps<T extends string> = { name: string; options: readonly (readonly [T, string])[]; value: T; onChange: (value: T) => void };
+
+function Choice<T extends string>({ name, options, value, onChange }: ChoiceProps<T>) {
+  return (
+    <fieldset className="choice">
+      <legend>{name}</legend>
+      <div>
+        {options.map(([id, label]) => (
+          <label key={id}>
+            <input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 type Notice = { kind: 'info' | 'error'; text: string; undo?: Project; undoLabel?: string };
 
@@ -116,7 +140,13 @@ export function App() {
     setNotice({ kind: 'info', text, undo, ...(undoLabel ? { undoLabel } : {}) });
   };
 
+  const [theme, setTheme] = useState(loadTheme);
+  useLayoutEffect(() => applyTheme(loadTheme()), []);
+
   const [view, setView] = useState(viewFromLink);
+  useEffect(() => {
+    document.title = `${VIEWS.find(([id]) => id === view)![1]} | Room Analyzer`;
+  }, [view]);
   useEffect(() => {
     const follow = () => setView(viewFromLink());
     window.addEventListener('hashchange', follow);
@@ -140,31 +170,37 @@ export function App() {
 
   return (
     <>
+      <button type="button" className="skip" onClick={focusView}>Skip to main content</button>
       <header className="top">
         <h1>Room Analyzer</h1>
-        <nav className="steps" aria-label="Steps">
-          {([['predict', 'Predict'], ['measure', 'Measure']] as const).map(([id, label]) => (
+        <nav className="steps" aria-label="Pages">
+          {VIEWS.map(([id, label]) => (
             <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a>
           ))}
         </nav>
-        <div className="actions">
-          <button type="button" onClick={() => replace({ venue: emptyVenue, measurements: NO_MEASUREMENTS }, 'Started a new room.')}>New room</button>
-          <button type="button" onClick={() => replace({ venue: demoVenue, measurements: NO_MEASUREMENTS }, 'Loaded the sample room.')}>Load sample room</button>
-          <label className="button file">
-            Open project
-            <input ref={fileInput} type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && void open(e.target.files[0])} />
-          </label>
-          <button type="button" onClick={() => download(project)}>Export project</button>
+        <div className="menus">
+          <Menu name="Project">
+            {(done) => (
+              <>
+                <button type="button" onClick={() => { replace({ venue: emptyVenue, measurements: NO_MEASUREMENTS }, 'Started a new room.'); done(); }}>New room</button>
+                <button type="button" onClick={() => { replace({ venue: demoVenue, measurements: NO_MEASUREMENTS }, 'Loaded the sample room.'); done(); }}>Load sample room</button>
+                <label className="button file">
+                  Open project
+                  <input ref={fileInput} type="file" accept=".json,application/json" onChange={(e) => { if (e.target.files?.[0]) { void open(e.target.files[0]); done(); } }} />
+                </label>
+                <button type="button" onClick={() => { download(project); done(); }}>Export project</button>
+              </>
+            )}
+          </Menu>
+          <Menu name="Settings">
+            {() => (
+              <>
+                <Choice name="Theme" options={THEMES} value={theme} onChange={(next) => { applyTheme(next); setTheme(next); }} />
+                <Choice name="Units" options={UNITS} value={units} onChange={setUnits} />
+              </>
+            )}
+          </Menu>
         </div>
-        <fieldset className="units">
-          <legend className="sr-only">Units</legend>
-          {([['ft', 'Feet'], ['m', 'Meters']] as const).map(([value, label]) => (
-            <label key={value}>
-              <input type="radio" name="units" value={value} checked={units === value} onChange={() => setUnits(value)} />
-              <span>{label}</span>
-            </label>
-          ))}
-        </fieldset>
       </header>
 
       {notice && (
@@ -182,7 +218,7 @@ export function App() {
         {!canSave && <p className="notice error">Your latest changes aren’t saved in this browser. Export your project to keep them.</p>}
       </div>
 
-      {view === 'measure' ? (
+      {view === 'help' ? <HelpView /> : view === 'measure' ? (
         <MeasureView
           key={revision}
           venue={venue}
@@ -221,9 +257,13 @@ export function App() {
         <section className="response" aria-labelledby="response-title">
           <h2 id="response-title">Predicted bass in the audience</h2>
           <ResponseGraph points={response} problems={analysis.problems} selectedId={selected?.id} />
+          <p className="next"><a href="#measure">Next: measure the real room</a></p>
         </section>
       </main>
       )}
+      <footer className="credit">
+        <p>Created by David Petry</p>
+      </footer>
       <p className="sr-only" aria-live="polite" data-testid="live">{announcement}</p>
     </>
   );
