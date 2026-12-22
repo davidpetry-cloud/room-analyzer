@@ -224,7 +224,7 @@ decay time = 60 / dB lost per second
 
 ### Measured timing between speakers
 
-Both speakers play in one recording, so the unknown delay in the computer cancels out. A chirp before and after shows whether its clocks drift, and the app corrects for that.
+Both speakers play in one recording, so the unknown delay in the computer cancels out. Chirps before, between and after show whether its clocks drift, and the app corrects for that. If the sound jumped partway through, the app asks you to repeat.
 
 ```text
 gap in ms = 1000 × (right arrival − left arrival) / sample rate

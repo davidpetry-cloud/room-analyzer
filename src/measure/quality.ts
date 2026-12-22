@@ -40,6 +40,27 @@ function findGap(x: Float32Array, least: number): 'lost' | 'silent' | null {
   return stuttered ? 'lost' : null;
 }
 
+/** The smallest amount of sound browsers handle at once. */
+const BLOCK = 128;
+
+/** True when the same bit of sound comes twice in a row, exactly. The noise in a real microphone never repeats. */
+function repeats(x: Float32Array): boolean {
+  let same = 0;
+  let varied = false;
+  for (let i = BLOCK; i < x.length; i++) {
+    if (x[i] !== x[i - BLOCK]) {
+      same = 0;
+      varied = false;
+      continue;
+    }
+    same++;
+    // A muted moment is one unchanging value, which isn't a repeat.
+    if (x[i] !== x[i - 1]) varied = true;
+    if (same >= BLOCK && varied) return true;
+  }
+  return false;
+}
+
 /** Checks each sweep against the silence before the first sound. */
 export function checkQuality(
   { samples, sampleRate }: Recording,
@@ -59,5 +80,6 @@ export function checkQuality(
     const gap = findGap(samples.subarray(marks[mark] + Math.round(LATENCY_S * sampleRate), marks[mark] + length), GAP_S * sampleRate);
     if (gap) return { ok: false, reason: gap };
   }
+  if (repeats(samples.subarray(marks[sweeps[0]]))) return { ok: false, reason: 'lost' };
   return { ok: true, signalToNoiseDb: Math.min(...above) };
 }

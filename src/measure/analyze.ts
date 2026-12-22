@@ -6,6 +6,7 @@ import { clearness, sweepWasHeard } from './heard';
 import { deconvolve, firstArrival } from './impulse';
 import { checkQuality, type QualityIssue } from './quality';
 import { sweep, type Timeline } from './signals';
+import { steady } from './steady';
 import { pairTiming, type PairTiming } from './timing';
 import { SWEEP, type Output, type Recording } from './types';
 
@@ -64,13 +65,14 @@ export function analyzeSeat(
 
   const { samples, sampleRate } = recording;
   const played = sweep(sampleRate, SWEEP);
-  const heard = samples.subarray(timeline.marks.sweep);
+  const heard = samples.subarray(timeline.marks.sweep, timeline.marks.after);
   const lined = deconvolve(heard, played, sampleRate);
   const kept = heard.length - played.length;
   const clearDb = clearness(lined, kept, played.length, sampleRate);
   // Checked before noise, because going louder is bad advice when nothing was heard.
   if (!sweepWasHeard(clearDb)) return { ok: false, reason: 'unheard' };
   if (!quality.ok) return quality;
+  if (!steady(recording, timeline)) return { ok: false, reason: 'drift' };
   const impulse = lined.slice(0, kept);
   const arrival = firstArrival(impulse);
   const raw = levels(impulse, sampleRate);

@@ -19,7 +19,10 @@ export type PairTiming =
 const CHIRP_STANDS_OUT = 8;
 /** Quieter than this is rounding error, not sound. */
 const FAINTEST = 1e-6;
-const MOST_DRIFT_PPM = 500;
+/** Real clocks stay well within this. More would let the same stutter in both sweeps pass for drift. */
+const MOST_DRIFT_PPM = 250;
+/** Steady drift spaces the chirps evenly. A difference larger than this between the two halves is a stutter. */
+const MOST_JUMP_MS = 0.1;
 const SUB_GAP_DB = 25;
 const SAME_SPOT_MS = 0.02;
 const SAME_SOUND = 0.95;
@@ -69,19 +72,26 @@ function likeness(a: Float64Array, b: Float64Array, atA: number, atB: number, le
 /** Compares when two speakers arrive, inside one continuous recording. */
 export function pairTiming({ samples, sampleRate }: Recording, { marks }: Timeline): PairTiming {
   const chirp = sweep(sampleRate, CHIRP);
-  const secondFrom = marks.chirp2 - marks.chirp1;
-  const first = find(samples.subarray(0, marks.left), chirp);
-  const second = find(samples.subarray(secondFrom), chirp);
-  if (first === null || second === null) return { ok: false, reason: 'noChirp' };
+  const hear = (mark: string, until: number) => {
+    const from = marks[mark] - marks.chirp1;
+    const at = find(samples.subarray(from, until), chirp);
+    return at === null ? null : from + at;
+  };
+  const first = hear('chirp1', marks.left);
+  const middle = hear('middle', marks.right);
+  const last = hear('chirp2', samples.length);
+  if (first === null || middle === null || last === null) return { ok: false, reason: 'noChirp' };
 
   // The chirps were played a known time apart. Any difference is the two clocks disagreeing.
-  const ratio = (secondFrom + second - first) / (marks.chirp2 - marks.chirp1);
+  const ratio = (last - first) / (marks.chirp2 - marks.chirp1);
   const driftPpm = (1 / ratio - 1) * 1e6;
-  if (Math.abs(driftPpm) > MOST_DRIFT_PPM) return { ok: false, reason: 'drift' };
+  const expected = first + (marks.middle - marks.chirp1) * ratio;
+  const jumpMs = (Math.abs(middle - expected) / sampleRate) * 1000;
+  if (Math.abs(driftPpm) > MOST_DRIFT_PPM || jumpMs > MOST_JUMP_MS) return { ok: false, reason: 'drift' };
   const steady = Math.abs(driftPpm) < 0.1 ? samples : resample(samples, ratio);
 
   const played = sweep(sampleRate, SWEEP);
-  const slot = marks.right - marks.left;
+  const slot = marks.middle - marks.left;
   const kept = slot - played.length;
   const lined = [marks.left, marks.right].map((from) => deconvolve(steady.subarray(from, from + slot), played, sampleRate));
   if (!lined.every((side) => sweepWasHeard(clearness(side, kept, played.length, sampleRate)))) return { ok: false, reason: 'oneSide' };

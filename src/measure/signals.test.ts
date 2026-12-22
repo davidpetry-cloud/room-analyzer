@@ -39,18 +39,20 @@ describe('timelines', () => {
     }
   });
 
-  it('leaves silence before a seat sweep and a tail after it', () => {
+  it('leaves silence before a seat measurement and a tail after its sweep, between two markers', () => {
     const t = seatTimeline(FS, 'left', -40, 3);
-    expect(t.marks.sweep).toBe(FS);
+    expect(t.marks).toEqual({ before: FS, sweep: FS * 2.5, after: FS * (2.5 + 6 + 4) });
     expect(loudest(t.left.subarray(0, FS))).toBe(0);
-    expect(t.left.length).toBe(FS * (1 + 6 + 3));
+    expect(loudest(t.left.subarray(FS * 8.5, t.marks.after))).toBe(0);
+    expect(t.left.subarray(t.marks.after, t.marks.after + FS / 2)).toEqual(t.left.subarray(FS, FS * 1.5));
+    expect(t.left.length).toBe(FS * 13.5);
   });
 
-  it('plays the reference side, then the other, between two chirps', () => {
+  it('plays the reference side, then the other, with chirps before, between and after', () => {
     const { marks, left, right } = pairTimeline(FS, -40);
-    expect(marks).toEqual({ chirp1: 24000, left: 24000 + 12000 + 96000, right: 516000, chirp2: 900000 });
+    expect(marks).toEqual({ chirp1: 24000, left: 24000 + 12000 + 96000, middle: 516000, right: 624000, chirp2: 1008000 });
     expect(loudest(right.subarray(0, marks.right))).toBe(0);
     expect(loudest(left.subarray(marks.right, marks.chirp2))).toBe(0);
-    expect(left.length).toBe(900000 + 12000 + 96000);
+    expect(left.length).toBe(1008000 + 12000 + 96000);
   });
 });

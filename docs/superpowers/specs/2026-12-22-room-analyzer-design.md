@@ -113,8 +113,8 @@ Platform: a browser app was chosen over a desktop app because there is nothing t
 **Timing between speakers.** Browser playback and recording delays are unknown, and separate audio devices drift apart. The app therefore never reports absolute arrival time. It compares speakers inside one continuous recording:
 
 1. The reference speaker is on the left output and the speaker under test is on the right.
-2. The app plays a reference chirp, sweeps each side in turn, then repeats the chirp.
-3. The two chirps reveal clock drift, which is corrected before the difference is calculated.
+2. The app sweeps each side in turn, with a reference chirp before, between and after.
+3. The chirps reveal clock drift, which is corrected before the difference is calculated. If they aren't evenly spaced, the sound jumped, and the app asks for a repeat.
 
 Systems with more than two speakers are measured one pair at a time against the same reference. Subwoofers can't be timed this way, because a first arrival without treble is off by several milliseconds. The app says so instead of giving a number.
 
