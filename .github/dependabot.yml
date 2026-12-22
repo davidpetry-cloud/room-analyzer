@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Waiting a week avoids most releases that turn out to be broken or malicious.
+    cooldown:
+      default-days: 7
+    groups:
+      # Playwright's packages only work together at the same version.
+      playwright:
+        patterns: ['@playwright/*', 'playwright*']
+      everything-else:
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

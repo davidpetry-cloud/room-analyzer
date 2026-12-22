@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { Venue } from '../acoustics/types';
+import { analyze } from '../advice/problems';
+import { demoVenue } from '../data/demoVenue';
+import { combinedPressure, RoomView } from './RoomView';
+
+afterEach(cleanup);
+const problems = analyze(demoVenue).problems;
+const wave = (n: string) => problems.find((p) => p.modes?.[0]?.n.join() === n)!;
+const show = (problem = wave('4,0,0'), onMove = vi.fn<(v: Venue) => void>()) => {
+  render(<RoomView venue={demoVenue} problem={problem} units="m" onMove={onMove} />);
+  return onMove;
+};
+
+it('moves an item with the arrow keys', () => {
+  const onMove = show();
+  const main = screen.getByRole('button', { name: /^LM Left main, 3 m from the stage wall, 1.5 m from the left wall, 2.5 m high/ });
+  fireEvent.keyDown(main, { key: 'ArrowRight' });
+  expect(onMove.mock.lastCall![0].speakers[0]!.pos).toEqual({ x: 3.1, y: 1.5, z: 2.5 });
+  fireEvent.keyDown(main, { key: 'PageUp' });
+  expect(onMove.mock.lastCall![0].speakers[0]!.pos).toEqual({ x: 3, y: 1.5, z: 2.6 });
+});
+
+it('stops items at the walls', () => {
+  const onMove = vi.fn<(v: Venue) => void>();
+  const venue = { ...demoVenue, instruments: [{ ...demoVenue.instruments[0]!, pos: { x: 0.05, y: 3, z: 1 } }] };
+  render(<RoomView venue={venue} problem={undefined} units="m" onMove={onMove} />);
+  fireEvent.keyDown(screen.getByRole('button', { name: /^BG Bass guitar/ }), { key: 'ArrowLeft' });
+  expect(onMove.mock.lastCall![0].instruments[0]!.pos.x).toBe(0);
+});
+
+it('marks the quiet lines of a standing wave', () => {
+  show();
+  expect(document.querySelectorAll('.top-view .quiet-line')).toHaveLength(4);
+  expect(document.querySelectorAll('.side-view .quiet-line')).toHaveLength(4);
+});
+
+it('shows a floor-to-ceiling wave in the side view only', () => {
+  show(wave('0,0,1'));
+  expect(document.querySelectorAll('.top-view .quiet-line')).toHaveLength(0);
+  expect(document.querySelectorAll('.side-view .quiet-line')).toHaveLength(1);
+});
+
+it('drops the pressure map for other kinds of problem', () => {
+  show(problems.find((p) => p.kind === 'flutter')!);
+  expect(document.querySelector('.pressure')).toBeNull();
+});
+
+it('draws no quiet lines when two waves share a pitch, because neither line is quiet', () => {
+  show(problems.find((p) => p.modes?.length === 2)!);
+  expect(document.querySelectorAll('.quiet-line')).toHaveLength(0);
+  expect(document.querySelector('.pressure')).toBeTruthy();
+  expect(screen.queryByText('Quietest line')).toBeNull();
+});
+
+it('averages two waves, so only spots where both are loud look loudest', () => {
+  const stacked = problems.find((p) => p.modes?.length === 2)!;
+  const corner = { x: 0, y: 0, z: 1.6 };
+  expect(combinedPressure(stacked.modes!, demoVenue.room, corner)).toBeCloseTo(1, 6);
+  const quietAlongLength = { x: 1.25, y: 0, z: 1.6 };
+  expect(combinedPressure(stacked.modes!, demoVenue.room, quietAlongLength)).toBeCloseTo(Math.SQRT1_2, 6);
+});

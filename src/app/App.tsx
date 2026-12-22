@@ -1,0 +1,154 @@
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import type { Venue } from '../acoustics/types';
+import { lowResponse } from '../acoustics/response';
+import { analyze, audienceCenter, bassSource, fitToRoom, followProblem, type Problem } from '../advice/problems';
+import { demoVenue } from '../data/demoVenue';
+import { emptyVenue } from '../data/emptyVenue';
+import { FixPanel } from './FixPanel';
+import { ProblemList } from './ProblemList';
+import { ResponseGraph } from './ResponseGraph';
+import { RoomForm } from './RoomForm';
+import { RoomView } from './RoomView';
+import { autosave, exportProject, importProject, loadAutosave } from './storage';
+import { defaultUnits, type Units } from './units';
+
+type Notice = { kind: 'info' | 'error'; text: string; undo?: Venue };
+
+const roomName = (venue: Venue) => venue.name.trim() || 'the previous room';
+
+function download(venue: Venue) {
+  const url = URL.createObjectURL(new Blob([exportProject(venue)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${venue.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() || 'room'}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function App() {
+  const [saved] = useState(loadAutosave);
+  const [venue, setVenue] = useState<Venue>(saved.venue ?? demoVenue);
+  const [units, setUnits] = useState<Units>(saved.units ?? defaultUnits(navigator.language));
+  const [canSave, setCanSave] = useState(() => autosave(venue, units));
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** Changes whenever a whole project is swapped in, so half-typed fields are dropped. */
+  const [revision, setRevision] = useState(0);
+
+  const settled = useDeferredValue(venue);
+  const analysis = useMemo(() => analyze(settled), [settled]);
+  const response = useMemo(() => {
+    const inside = fitToRoom(settled).venue;
+    const source = bassSource(inside);
+    if (!source) return null;
+    const maxHz = Math.min(Math.max(analysis.schroederHz, 60), 300);
+    return lowResponse(inside.room, analysis.c, analysis.decay[125], source.pos, audienceCenter(inside), maxHz);
+  }, [settled, analysis]);
+  const count = analysis.problems.length;
+  const countText = count === 1 ? '1 likely problem' : `${count} likely problems`;
+
+  const [chosen, setChosen] = useState<Problem>();
+  const selected = (chosen && followProblem(chosen, analysis.problems)) ?? analysis.problems[0];
+  const fixHeading = useRef<HTMLHeadingElement>(null);
+  const select = (id: string) => {
+    flushSync(() => setChosen(analysis.problems.find((p) => p.id === id)));
+    fixHeading.current?.focus();
+  };
+
+  /** Screen readers hear the new count once typing pauses. */
+  const [announcement, setAnnouncement] = useState('');
+  const announced = useRef(countText);
+  useEffect(() => {
+    if (announced.current === countText) return;
+    const timer = setTimeout(() => {
+      announced.current = countText;
+      setAnnouncement(countText);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [countText]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setCanSave(autosave(venue, units)), 500);
+    return () => clearTimeout(timer);
+  }, [venue, units]);
+
+  /** Swaps in a whole room and always keeps the way back to the one it replaces. */
+  const replace = (next: Venue, text: string) => {
+    setVenue(next);
+    setRevision((r) => r + 1);
+    setNotice({ kind: 'info', text, undo: venue });
+  };
+
+  const setupHeading = useRef<HTMLHeadingElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const open = async (file: File) => {
+    const result = importProject(await file.text().catch(() => ''));
+    if (result.ok) replace(result.venue, `Opened ${result.venue.name || 'project'}.`);
+    else setNotice((n) => ({ ...n, kind: 'error', text: `${file.name} can’t be opened. ${result.reason}` }));
+    fileInput.current!.value = '';
+  };
+
+  return (
+    <>
+      <header className="top">
+        <h1>Room Analyzer</h1>
+        <div className="actions">
+          <button type="button" onClick={() => replace(emptyVenue, 'Started a new room.')}>New room</button>
+          <button type="button" onClick={() => replace(demoVenue, 'Loaded the sample room.')}>Load sample room</button>
+          <label className="button file">
+            Open project
+            <input ref={fileInput} type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && void open(e.target.files[0])} />
+          </label>
+          <button type="button" onClick={() => download(venue)}>Export project</button>
+        </div>
+        <fieldset className="units">
+          <legend className="sr-only">Units</legend>
+          {([['ft', 'Feet'], ['m', 'Meters']] as const).map(([value, label]) => (
+            <label key={value}>
+              <input type="radio" name="units" value={value} checked={units === value} onChange={() => setUnits(value)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+      </header>
+
+      {notice && (
+        <div className={`notice ${notice.kind}`}>
+          <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
+          {notice.undo && (
+            <button type="button" onClick={() => replace(notice.undo!, `Went back to ${roomName(notice.undo!)}.`)}>
+              Go back to {roomName(notice.undo)}
+            </button>
+          )}
+          <button type="button" className="quiet" onClick={() => { setupHeading.current?.focus(); setNotice(null); }}>Dismiss</button>
+        </div>
+      )}
+      {!canSave && <p className="notice error">Autosave is off in this browser. Export your project to keep it.</p>}
+
+      <main>
+        <section className="setup" aria-labelledby="setup-title">
+          <h2 id="setup-title" ref={setupHeading} tabIndex={-1}>Your venue</h2>
+          <RoomForm key={revision} venue={venue} units={units} onChange={setVenue} />
+        </section>
+        <section className="drawing" aria-labelledby="drawing-title">
+          <h2 id="drawing-title">Room plan</h2>
+          <RoomView venue={venue} problem={selected} units={units} onMove={setVenue} />
+        </section>
+        <section className="problems" aria-labelledby="problems-title">
+          <h2 id="problems-title">{countText}</h2>
+          <ProblemList analysis={analysis} selectedId={selected?.id} onSelect={select} />
+        </section>
+        {selected && (
+          <section className="fix-panel" aria-labelledby="fix-title">
+            <FixPanel problem={selected} venue={settled} analysis={analysis} units={units} headingRef={fixHeading} />
+          </section>
+        )}
+        <section className="response" aria-labelledby="response-title">
+          <h2 id="response-title">Predicted bass in the audience</h2>
+          <ResponseGraph points={response} problems={analysis.problems} selectedId={selected?.id} />
+        </section>
+      </main>
+      <p className="sr-only" aria-live="polite" data-testid="live">{announcement}</p>
+    </>
+  );
+}
