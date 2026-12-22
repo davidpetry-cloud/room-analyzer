@@ -19,3 +19,7 @@ it('shows the two examples from the design', () => {
   expect(sample.pairs[0].timing.offsetMs).toBeCloseTo(9.9, 1);
   expect(findings.find((f) => f.delay)!.delay!.side).toBe('left');
 });
+it('times the boom’s ringing at the 2 seconds built into the sample', () => {
+  const why = measuredFindings(sample, demoVenue).findings.find((f) => f.title.includes('keeps ringing'))!.why;
+  expect(Math.abs(Number(/about ([\d.]+) seconds to die away/.exec(why)![1]) - 2)).toBeLessThanOrEqual(0.1);
+});

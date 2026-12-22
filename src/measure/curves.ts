@@ -83,11 +83,44 @@ export function waterfall(impulse: Float64Array, arrival: number, sampleRate: nu
   return { stepMs: STEP_MS, hz: WATERFALL_HZ, db: raw.map((slice) => slice.map((v) => v - loudest)) };
 }
 
-/** Slices in the first 300 ms, where the fall is clearest. */
-const RING_SLICES = 6;
-export const RING_WINDOW_S = (RING_SLICES * STEP_MS) / 1000;
+/** Slices in the first 300 ms. */
+const FIRST_SLICES = 6;
+export const FIRST_FALL_S = (FIRST_SLICES * STEP_MS) / 1000;
 
-/** Seconds each waterfall pitch would take to fall 60 dB, going by how far it fell at first. */
-export function ringTimes({ db, stepMs }: Waterfall): number[] {
-  return db[0].map((start, i) => (60 * RING_SLICES * (stepMs / 1000)) / Math.max(0.1, start - db[RING_SLICES][i]));
+/**
+ * Seconds each waterfall pitch would take to fall 60 dB, going by its first 300 ms. This is a rough guide that still
+ * works in noise. Other sound interferes at first, so one reading can be a third too long or too short.
+ */
+export function roughRingTimes({ db, stepMs }: Waterfall): number[] {
+  return db[0].map((start, i) => (60 * FIRST_SLICES * (stepMs / 1000)) / Math.max(0.1, start - db[FIRST_SLICES][i]));
+}
+
+/** The same 5 to 35 dB range as T30. The first 5 dB is where other sound interferes most. */
+const RING_FROM_DB = 5;
+const RING_TO_DB = 35;
+/** Closer to the noise than this, a fade looks longer than it is. */
+const RING_NOISE_DB = 15;
+const LEAST_RING_DB = 15;
+const LEAST_POINTS = 3;
+const SLOWEST_DB_PER_S = 0.3;
+
+/** Seconds each waterfall pitch takes to fall 60 dB, or null where noise is too close to tell. `clearDb` is on GRID. */
+export function ringTimes({ hz, db, stepMs }: Waterfall, clearDb: readonly number[]): (number | null)[] {
+  return hz.map((_, i) => {
+    // Waterfall pitches are every fourth point on GRID.
+    const clear = median(clearDb.slice(Math.max(0, 4 * i - 2), 4 * i + 3));
+    const lowest = Math.min(RING_TO_DB, clear - RING_NOISE_DB);
+    if (lowest < LEAST_RING_DB) return null;
+    const fallen = db.map((slice) => db[0][i] - slice[i]);
+    let from = Math.max(0, fallen.findIndex((v) => v >= RING_FROM_DB));
+    let to = from;
+    while (to < fallen.length && fallen[to] <= lowest) to++;
+    if (to - from < LEAST_POINTS) from = 0;
+    to = Math.max(to, from + 2);
+    const part = fallen.slice(from, to);
+    const middle = (part.length - 1) / 2;
+    const mean = part.reduce((sum, v) => sum + v, 0) / part.length;
+    const slope = part.reduce((sum, v, k) => sum + (k - middle) * (v - mean), 0) / part.reduce((sum, _v, k) => sum + (k - middle) ** 2, 0);
+    return 60 / Math.max(SLOWEST_DB_PER_S, slope / (stepMs / 1000));
+  });
 }
