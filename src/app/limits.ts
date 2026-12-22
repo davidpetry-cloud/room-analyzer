@@ -11,3 +11,4 @@ export const LIMITS = {
 } as const satisfies Record<string, readonly [number, number]>;
 
 export const MAX_ITEMS = 100;
+export const MAX_SEATS = 8;

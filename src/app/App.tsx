@@ -4,21 +4,32 @@ import type { Venue } from '../acoustics/types';
 import { lowResponse } from '../acoustics/response';
 import { analyze, audienceCenter, bassSource, fitToRoom, followProblem, type Problem } from '../advice/problems';
 import { demoVenue } from '../data/demoVenue';
+import { NO_MEASUREMENTS, type Measurements } from '../advice/measured';
 import { emptyVenue } from '../data/emptyVenue';
 import { FixPanel } from './FixPanel';
+import { MeasureView } from './measure/MeasureView';
+import { MAX_SEATS } from './limits';
 import { ProblemList } from './ProblemList';
 import { ResponseGraph } from './ResponseGraph';
 import { RoomForm } from './RoomForm';
 import { RoomView } from './RoomView';
-import { autosave, exportProject, importProject, loadAutosave } from './storage';
+import { autosave, exportProject, importProject, loadAutosave, type Project } from './storage';
 import { defaultUnits, type Units } from './units';
 
-type Notice = { kind: 'info' | 'error'; text: string; undo?: Venue };
+type View = 'predict' | 'measure';
+const viewFromLink = (): View => (location.hash === '#measure' ? 'measure' : 'predict');
+const focusView = () => document.querySelector<HTMLElement>('main h2')?.focus();
+
+type Notice = { kind: 'info' | 'error'; text: string; undo?: Project; undoLabel?: string };
+
+const results = (m: Measurements) => [...m.seats, ...m.pairs];
+const isSample = (m: Measurements) => results(m).some((r) => r.source === 'simulated');
 
 const roomName = (venue: Venue) => venue.name.trim() || 'the previous room';
 
-function download(venue: Venue) {
-  const url = URL.createObjectURL(new Blob([exportProject(venue)], { type: 'application/json' }));
+function download(project: Project) {
+  const { venue } = project;
+  const url = URL.createObjectURL(new Blob([exportProject(project)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = `${venue.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() || 'room'}.json`;
@@ -28,9 +39,11 @@ function download(venue: Venue) {
 
 export function App() {
   const [saved] = useState(loadAutosave);
-  const [venue, setVenue] = useState<Venue>(saved.venue ?? demoVenue);
+  const [project, setProject] = useState<Project>(saved.project ?? { venue: demoVenue, measurements: NO_MEASUREMENTS });
+  const { venue } = project;
+  const setVenue = (next: Venue) => setProject((p) => ({ ...p, venue: next }));
   const [units, setUnits] = useState<Units>(saved.units ?? defaultUnits(navigator.language));
-  const [canSave, setCanSave] = useState(() => autosave(venue, units));
+  const [canSave, setCanSave] = useState(() => autosave(project, units));
   const [notice, setNotice] = useState<Notice | null>(null);
   /** Changes whenever a whole project is swapped in, so half-typed fields are dropped. */
   const [revision, setRevision] = useState(0);
@@ -68,22 +81,59 @@ export function App() {
   }, [countText]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setCanSave(autosave(venue, units)), 500);
+    const timer = setTimeout(() => setCanSave(autosave(project, units)), 500);
     return () => clearTimeout(timer);
-  }, [venue, units]);
+  }, [project, units]);
+
+  /** The person's own results while the sample is showing. Null when it isn't. */
+  const underSample = useRef<Measurements | null>(null);
+  const change = (edit: (m: Measurements) => Measurements) => {
+    const own = underSample.current;
+    setProject((p) => {
+      const next = edit(p.measurements);
+      if (!own || isSample(next) || !results(next).length) return { ...p, measurements: next };
+      // The first real result replaces the sample, so it joins the results the sample was covering.
+      const joined = edit(own);
+      const fits = joined.seats.length <= MAX_SEATS && joined.pairs.length <= MAX_SEATS;
+      return { ...p, measurements: fits ? joined : next };
+    });
+  };
+  /** Once the person's own results are back, the way back to them would only undo newer work. */
+  useEffect(() => {
+    const own = underSample.current;
+    if (!own || isSample(project.measurements)) return;
+    const here = new Set(results(project.measurements).map((r) => r.id));
+    if (!results(own).every((r) => here.has(r.id))) return;
+    underSample.current = null;
+    setNotice((n) => (n?.undoLabel ? null : n));
+  }, [project.measurements]);
 
   /** Swaps in a whole room and always keeps the way back to the one it replaces. */
-  const replace = (next: Venue, text: string) => {
-    setVenue(next);
+  const replace = (next: Project, text: string, undo = project, undoLabel?: string) => {
+    underSample.current = null;
+    setProject(next);
     setRevision((r) => r + 1);
-    setNotice({ kind: 'info', text, undo: venue });
+    setNotice({ kind: 'info', text, undo, ...(undoLabel ? { undoLabel } : {}) });
   };
 
-  const setupHeading = useRef<HTMLHeadingElement>(null);
+  const [view, setView] = useState(viewFromLink);
+  useEffect(() => {
+    const follow = () => setView(viewFromLink());
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+  const shown = useRef(view);
+  useEffect(() => {
+    if (shown.current === view) return;
+    shown.current = view;
+    window.scrollTo(0, 0);
+    focusView();
+  }, [view]);
+
   const fileInput = useRef<HTMLInputElement>(null);
   const open = async (file: File) => {
     const result = importProject(await file.text().catch(() => ''));
-    if (result.ok) replace(result.venue, `Opened ${result.venue.name || 'project'}.`);
+    if (result.ok) replace(result.project, `Opened ${result.project.venue.name || 'project'}.`);
     else setNotice((n) => ({ ...n, kind: 'error', text: `${file.name} can’t be opened. ${result.reason}` }));
     fileInput.current!.value = '';
   };
@@ -92,14 +142,19 @@ export function App() {
     <>
       <header className="top">
         <h1>Room Analyzer</h1>
+        <nav className="steps" aria-label="Steps">
+          {([['predict', 'Predict'], ['measure', 'Measure']] as const).map(([id, label]) => (
+            <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
         <div className="actions">
-          <button type="button" onClick={() => replace(emptyVenue, 'Started a new room.')}>New room</button>
-          <button type="button" onClick={() => replace(demoVenue, 'Loaded the sample room.')}>Load sample room</button>
+          <button type="button" onClick={() => replace({ venue: emptyVenue, measurements: NO_MEASUREMENTS }, 'Started a new room.')}>New room</button>
+          <button type="button" onClick={() => replace({ venue: demoVenue, measurements: NO_MEASUREMENTS }, 'Loaded the sample room.')}>Load sample room</button>
           <label className="button file">
             Open project
             <input ref={fileInput} type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && void open(e.target.files[0])} />
           </label>
-          <button type="button" onClick={() => download(venue)}>Export project</button>
+          <button type="button" onClick={() => download(project)}>Export project</button>
         </div>
         <fieldset className="units">
           <legend className="sr-only">Units</legend>
@@ -116,18 +171,38 @@ export function App() {
         <div className={`notice ${notice.kind}`}>
           <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
           {notice.undo && (
-            <button type="button" onClick={() => replace(notice.undo!, `Went back to ${roomName(notice.undo!)}.`)}>
-              Go back to {roomName(notice.undo)}
+            <button type="button" onClick={() => replace(notice.undo!, `Went back to ${roomName(notice.undo!.venue)}.`)}>
+              {notice.undoLabel ?? `Go back to ${roomName(notice.undo.venue)}`}
             </button>
           )}
-          <button type="button" className="quiet" onClick={() => { setupHeading.current?.focus(); setNotice(null); }}>Dismiss</button>
+          <button type="button" className="quiet" onClick={() => { focusView(); setNotice(null); }}>Dismiss</button>
         </div>
       )}
-      {!canSave && <p className="notice error">Autosave is off in this browser. Export your project to keep it.</p>}
+      <div aria-live="assertive">
+        {!canSave && <p className="notice error">Your latest changes aren’t saved in this browser. Export your project to keep them.</p>}
+      </div>
 
+      {view === 'measure' ? (
+        <MeasureView
+          key={revision}
+          venue={venue}
+          units={units}
+          measurements={project.measurements}
+          onChange={change}
+          onSample={(measurements) => {
+            // Loading the sample twice must not lose what the first one covered.
+            const covered = underSample.current ?? project.measurements;
+            const own = results(covered).some((r) => r.source === 'measured');
+            const [back, label] = own ? [{ venue, measurements: covered }, 'Go back to your measurements'] : [{ venue, measurements: NO_MEASUREMENTS }, 'Remove sample measurements'];
+            flushSync(() => replace({ venue, measurements }, 'Loaded sample measurements.', back, label));
+            underSample.current = own ? covered : NO_MEASUREMENTS;
+            focusView();
+          }}
+        />
+      ) : (
       <main>
         <section className="setup" aria-labelledby="setup-title">
-          <h2 id="setup-title" ref={setupHeading} tabIndex={-1}>Your venue</h2>
+          <h2 id="setup-title" tabIndex={-1}>Your venue</h2>
           <RoomForm key={revision} venue={venue} units={units} onChange={setVenue} />
         </section>
         <section className="drawing" aria-labelledby="drawing-title">
@@ -148,6 +223,7 @@ export function App() {
           <ResponseGraph points={response} problems={analysis.problems} selectedId={selected?.id} />
         </section>
       </main>
+      )}
       <p className="sr-only" aria-live="polite" data-testid="live">{announcement}</p>
     </>
   );

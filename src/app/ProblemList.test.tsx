@@ -2,12 +2,13 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { NO_MEASUREMENTS } from '../advice/measured';
 import { demoVenue } from '../data/demoVenue';
 import { App } from './App';
 import { exportProject } from './storage';
 
 const start = (venue = demoVenue) => {
-  localStorage.setItem('room-analyzer.project', exportProject(venue));
+  localStorage.setItem('room-analyzer.project', exportProject({ venue, measurements: NO_MEASUREMENTS }));
   localStorage.setItem('room-analyzer.units', 'm');
   render(<App />);
   return userEvent.setup();

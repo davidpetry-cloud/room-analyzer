@@ -28,12 +28,12 @@ export function firstReflections(room: Room, c: number, source: Vec3, listener: 
   });
 }
 
-/** Lowest frequency cancelled when sound bounces off a wall this far behind the speaker. */
+/** Lowest frequency canceled when sound bounces off a wall this far behind the speaker. */
 export function wallCancellationHz(distanceM: number, c: number): number {
   return c / (4 * distanceM);
 }
 
-/** Frequencies cancelled when two equal sounds arrive this far apart. */
+/** Frequencies canceled when two equal sounds arrive this far apart. */
 export function combNulls(offsetMs: number, count: number): number[] {
   return Array.from({ length: count }, (_, k) => ((2 * k + 1) * 1000) / (2 * offsetMs));
 }

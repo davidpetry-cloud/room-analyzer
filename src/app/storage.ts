@@ -1,18 +1,25 @@
-import type { PlacedInstrument, Rect, Speaker, SurfaceId, Vec3, Venue } from '../acoustics/types';
+import { mapBands } from '../acoustics/decay';
+import type { Band, PlacedInstrument, Rect, Speaker, SurfaceId, Vec3, Venue } from '../acoustics/types';
 import { INSTRUMENTS } from '../data/instruments';
 import { MATERIALS } from '../data/materials';
+import { NO_MEASUREMENTS, type Measurements } from '../advice/measured';
 import { SURFACE_NAMES } from '../advice/problems';
-import { LIMITS, MAX_ITEMS } from './limits';
+import { IMPULSE_POINTS, type Label, type PairResult, type SeatResult } from '../measure/analyze';
+import { GRID, SLICES, WATERFALL_HZ } from '../measure/curves';
+import type { MeasuredDecay } from '../measure/decay';
+import type { Output } from '../measure/types';
+import { LIMITS, MAX_ITEMS, MAX_SEATS } from './limits';
 import type { Units } from './units';
 
-const VERSION = 1;
+const VERSION = 2;
 const PROJECT_KEY = 'room-analyzer.project';
 const UNITS_KEY = 'room-analyzer.units';
 
-export type ImportResult = { ok: true; venue: Venue } | { ok: false; reason: string };
+export type Project = { venue: Venue; measurements: Measurements };
+export type ImportResult = { ok: true; project: Project } | { ok: false; reason: string };
 
-export function exportProject(venue: Venue): string {
-  return JSON.stringify({ app: 'room-analyzer', version: VERSION, venue }, null, 2);
+export function exportProject({ venue, measurements }: Project): string {
+  return JSON.stringify({ app: 'room-analyzer', version: VERSION, venue, measurements });
 }
 
 class Invalid extends Error {}
@@ -105,6 +112,70 @@ function readVenue(value: Fields): Venue {
   };
 }
 
+const DAMAGED_MEASUREMENTS = 'measurements';
+const SOURCES: Record<Label['source'], true> = { measured: true, simulated: true };
+const OUTPUTS: Record<Output, true> = { left: true, right: true, both: true };
+const METHODS: Record<'T30' | 'T20', true> = { T30: true, T20: true };
+
+function readMeasurements(value: unknown): Measurements {
+  const part = DAMAGED_MEASUREMENTS;
+  const curve = <T>(list: unknown, length: number, read: (v: unknown) => T): T[] => {
+    if (!Array.isArray(list) || list.length !== length) throw new Invalid(part);
+    return list.map(read);
+  };
+  const level = (v: unknown) => number(v, [-1000, 1000], part);
+  const flag = (v: unknown) => {
+    if (typeof v !== 'boolean') throw new Invalid(part);
+    return v;
+  };
+  const label = (m: Fields): Label => ({ id: text(m.id, part), name: text(m.name, part), source: known(m.source, SOURCES, part) });
+  const few = <T extends { id: string }>(list: unknown, read: (item: Fields) => T): T[] => {
+    if (Array.isArray(list) && list.length > MAX_SEATS) throw new Invalid(part);
+    return items(list, part, read);
+  };
+  const all = fields(value, part);
+  return {
+    seats: few(all.seats, (s): SeatResult => {
+      const decays = fields(s.decay, part);
+      const decay = {} as Record<Band, MeasuredDecay>;
+      mapBands((band) => {
+        const d = decays[band] === null ? null : fields(decays[band], part);
+        decay[band] = d && { seconds: number(d.seconds, [0, 1000], part), method: known(d.method, METHODS, part) };
+        return 0;
+      });
+      return {
+        ...label(s),
+        output: known(s.output, OUTPUTS, part),
+        calibrated: flag(s.calibrated),
+        processed: flag(s.processed),
+        signalToNoiseDb: number(s.signalToNoiseDb, [0, 1000], part),
+        levelDb: curve(s.levelDb, GRID.length, level),
+        clearDb: curve(s.clearDb, GRID.length, level),
+        phaseDeg: curve(s.phaseDeg, GRID.length, (v) => (v === null ? null : number(v, [-180, 180], part))),
+        impulse: curve(s.impulse, IMPULSE_POINTS, (v) => number(v, [-1, 1], part)),
+        waterfall: {
+          stepMs: 50,
+          hz: WATERFALL_HZ,
+          db: curve(fields(s.waterfall, part).db, SLICES, (slice) => curve(slice, WATERFALL_HZ.length, level)),
+        },
+        decay,
+      };
+    }),
+    pairs: few(all.pairs, (p): PairResult => {
+      const timing = fields(p.timing, part);
+      return {
+        ...label(p),
+        timing: {
+          ok: true,
+          offsetMs: number(timing.offsetMs, [-3000, 3000], part),
+          driftPpm: number(timing.driftPpm, [-1000, 1000], part),
+          identical: flag(timing.identical),
+        },
+      };
+    }),
+  };
+}
+
 export function importProject(source: string): ImportResult {
   const damaged = { ok: false, reason: 'This file is damaged or isn’t a Room Analyzer project.' } as const;
   let data: unknown;
@@ -119,17 +190,19 @@ export function importProject(source: string): ImportResult {
   }
   if (!isFields(data.venue)) return damaged;
   try {
-    return { ok: true, venue: readVenue(data.venue) };
+    const measurements = data.version === 1 ? NO_MEASUREMENTS : readMeasurements(data.measurements);
+    return { ok: true, project: { venue: readVenue(data.venue), measurements } };
   } catch (error) {
     if (!(error instanceof Invalid)) throw error;
+    if (error.message === DAMAGED_MEASUREMENTS) return { ok: false, reason: 'The measurements in this file are damaged.' };
     return { ok: false, reason: `The ${error.message} in this file is missing or out of range.` };
   }
 }
 
 /** Saves to this browser. Returns false when the browser refuses. */
-export function autosave(venue: Venue, units: Units): boolean {
+export function autosave(project: Project, units: Units): boolean {
   try {
-    localStorage.setItem(PROJECT_KEY, exportProject(venue));
+    localStorage.setItem(PROJECT_KEY, exportProject(project));
     localStorage.setItem(UNITS_KEY, units);
     return true;
   } catch {
@@ -137,12 +210,12 @@ export function autosave(venue: Venue, units: Units): boolean {
   }
 }
 
-export function loadAutosave(): { venue?: Venue; units?: Units } {
+export function loadAutosave(): { project?: Project; units?: Units } {
   try {
     const saved = importProject(localStorage.getItem(PROJECT_KEY) ?? '');
     const units = localStorage.getItem(UNITS_KEY);
     return {
-      ...(saved.ok ? { venue: saved.venue } : {}),
+      ...(saved.ok ? { project: saved.project } : {}),
       ...(units === 'm' || units === 'ft' ? { units } : {}),
     };
   } catch {

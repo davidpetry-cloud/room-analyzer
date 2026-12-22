@@ -21,8 +21,8 @@ export type Fix = {
   panelAreaM2?: number;
 };
 
-const FIRE = 'Check that materials meet local fire rules for public venues.';
-const RIGGER = 'Have a qualified rigger install anything overhead.';
+export const FIRE = 'Check that materials meet local fire rules for public venues.';
+export const RIGGER = 'Have a qualified rigger install anything overhead.';
 /** Beyond this depth an ordinary porous absorber stops being practical. */
 const MAX_POROUS_DEPTH_M = 0.6;
 /** A speaker can reasonably be raised this high. */
@@ -186,7 +186,7 @@ function wallFixes(problem: Problem, analysis: Analysis, units: Units): Fix[] {
       recommended: true,
       action: `Move these speakers within ${formatLength(analysis.c / 1200, units)} of the ${walls}, or more than ${formatLength(analysis.c / 160, units)} away.`,
       effect: 'Pushes the cancellation above 300 Hz, where it is easier to absorb, or below 40 Hz, where most mains don’t play.',
-      limits: 'Don’t EQ this. Boosting a cancelled pitch wastes power and can overload the speaker.',
+      limits: 'Don’t EQ this. Boosting a canceled pitch wastes power and can overload the speaker.',
       safety: [],
     },
     {
