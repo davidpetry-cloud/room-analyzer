@@ -114,3 +114,20 @@ test('sends nothing to other sites', async ({ page, baseURL }) => {
   await page.waitForTimeout(800);
   expect(outside).toEqual([]);
 });
+
+test('is blocked by the browser from contacting anywhere', async ({ page }) => {
+  const blocked = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        document.addEventListener('securitypolicyviolation', (e) => resolve(e.effectiveDirective));
+        fetch('/anything').then(() => resolve('allowed'), () => {});
+      }),
+  );
+  expect(blocked).toBe('connect-src');
+  (page as Page & { errors?: string[] }).errors!.length = 0; // The blocked request is expected here.
+});
+
+test('ships the licenses of everything it bundles', async ({ request }) => {
+  const text = await (await request.get('/licenses.txt')).text();
+  for (const part of ['pyroomacoustics', 'Meta Platforms', 'SIL OPEN FONT LICENSE']) expect(text).toContain(part);
+});
