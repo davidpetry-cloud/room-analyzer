@@ -95,9 +95,17 @@ export function combineSpectra(
   return re;
 }
 
-export function convolve(a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
-  return combineSpectra(a, b, powerOfTwo(a.length + b.length), (ar, ai, br, bi, _, out) => {
-    out[0] = ar * br - ai * bi;
-    out[1] = ar * bi + ai * br;
-  });
+/** Every combination of two sounds, as when a sound plays in a room. Long sounds are handled in blocks, which is much faster. */
+export function convolve(sound: Float64Array | Float32Array, response: Float64Array): Float64Array {
+  const size = powerOfTwo(2 * Math.min(sound.length, response.length) + response.length);
+  const block = size - response.length;
+  const result = new Float64Array(sound.length + response.length);
+  for (let from = 0; from < sound.length; from += block) {
+    const part = combineSpectra(sound.subarray(from, from + block), response, size, (ar, ai, br, bi, _, out) => {
+      out[0] = ar * br - ai * bi;
+      out[1] = ar * bi + ai * br;
+    });
+    for (let i = 0; i < size && from + i < result.length; i++) result[from + i] += part[i];
+  }
+  return result;
 }

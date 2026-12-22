@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fft } from './fft';
+import { convolve, fft } from './fft';
 import { deconvolve, firstArrival, resample } from './impulse';
 import { seatTimeline, sweep } from './signals';
 import { seededNoise, simulateRecording, type SimRoom } from './simulate';
@@ -33,6 +33,19 @@ describe('fft', () => {
     fft(re, new Float64Array(64));
     expect(re[5]).toBeCloseTo(32, 9);
     expect(re[6]).toBeCloseTo(0, 9);
+  });
+});
+
+describe('convolve', () => {
+  it('matches adding up every combination, across block edges', () => {
+    const noise = seededNoise(4);
+    const sound = Float64Array.from({ length: 500 }, noise);
+    const response = Float64Array.from({ length: 37 }, noise);
+    const slow = new Float64Array(537);
+    sound.forEach((a, i) => response.forEach((b, j) => (slow[i + j] += a * b)));
+    const result = convolve(sound, response);
+    expect(result).toHaveLength(537);
+    result.forEach((v, i) => expect(Math.abs(v - slow[i])).toBeLessThan(1e-9));
   });
 });
 
