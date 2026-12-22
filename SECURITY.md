@@ -11,10 +11,12 @@ Only the latest version on `main` gets fixes.
 
 ## How the app protects people
 
-- **No accounts, servers, tracking or cookies.** Rooms are kept in the browser's local storage and in files the user exports.
+- **No accounts, servers, tracking or cookies.** Rooms and measurement results are kept in the browser's local storage and in files the user exports.
 - **The browser enforces it.** The built page has a content security policy that blocks every outgoing connection and all code from other sites. A browser test checks this.
 - **Opened files are checked.** A project file is read as data, every value is checked against allowed ranges, and a bad file leaves the current room alone.
-- **No microphone access** in this stage.
+- **The microphone is on only when you turn it on.** The browser asks for permission first, and the app shows "Microphone is on" until it is off. It turns off when you press **Turn off**, leave the Measure page, switch projects or close the tab.
+- **Sound is never kept.** A recording stays in memory while it is analyzed, then it is dropped. Only the results are saved: curves, decay times and delays. Speech can't be recovered from them. A browser test checks that exported files hold no audio.
+- **Sound starts quietly.** Test sweeps begin at the lowest level, only you can raise it, and Stop or Escape silences them at once.
 
 Local storage isn't encrypted. Anyone who can use the same browser profile can see saved rooms, so clear the site's data on a shared computer.
 

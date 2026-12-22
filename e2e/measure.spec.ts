@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { playingNow, simulateRoom } from './simulatedRoom';
+import { readFile } from 'node:fs/promises';
+import { microphoneState, playingNow, simulateRoom } from './simulatedRoom';
 
 const saved = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('room-analyzer.project')!).measurements as {
@@ -50,9 +51,62 @@ test.describe('measuring a simulated room', () => {
     await page.waitForTimeout(700);
     expect((await saved(page)).seats).toEqual([]);
   });
+
+  test('lets go of the microphone when you leave mid-sweep', async ({ page }) => {
+    await simulateRoom(page, { delayMs: 10 }, { delayMs: 10 });
+    await start(page);
+    await page.getByRole('button', { name: 'Measure this seat' }).click();
+    await expect.poll(() => playingNow(page), { timeout: 10_000 }).toBeGreaterThan(0.005);
+    await page.getByRole('link', { name: 'Predict' }).click();
+    await page.waitForTimeout(100);
+    expect(await playingNow(page)).toBe(0);
+    expect(await microphoneState(page)).toBe('ended');
+  });
+
+  test('works by keyboard alone, contacts nobody and exports no audio', async ({ page, baseURL }) => {
+    const outside: string[] = [];
+    page.on('request', (r) => {
+      if (!r.url().startsWith(baseURL!) && !/^(data|blob):/.test(r.url())) outside.push(r.url());
+    });
+    await simulateRoom(page, { delayMs: 10 }, { delayMs: 10 });
+    await page.goto('/#measure');
+    const tabTo = async (name: string) => {
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press('Tab');
+        if (await page.getByRole('button', { name, exact: true }).evaluate((el) => el === document.activeElement).catch(() => false)) return;
+      }
+      throw new Error(`Never reached ${name}`);
+    };
+    await tabTo('Turn on microphone');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Microphone is on')).toBeVisible();
+    await tabTo('Measure this seat');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeFocused();
+    await expect(page.getByRole('status')).toHaveText('Seat 1 is measured.', { timeout: 40_000 });
+    await expect(page.getByRole('button', { name: 'Measure this seat' })).toBeFocused();
+
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export project' }).press('Enter');
+    const text = await readFile(await (await download).path(), 'utf8');
+    const longestList = (v: unknown): number =>
+      v && typeof v === 'object' ? Math.max(Array.isArray(v) ? v.length : 0, ...Object.values(v).map(longestList)) : 0;
+    expect(JSON.parse(text).measurements.seats).toHaveLength(1);
+    expect(longestList(JSON.parse(text))).toBeLessThanOrEqual(400); // One second of audio is 44,100 numbers or more.
+    expect(outside).toEqual([]);
+  });
 });
 
-for (const [name, colorScheme, width] of [['light', 'light', 1280], ['dark', 'dark', 1280], ['a phone width', 'light', 360]] as const) {
+test('explains a blocked microphone', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+  });
+  await page.goto('/#measure');
+  await page.getByRole('button', { name: 'Turn on microphone' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Microphone access is blocked. Allow it in your browser’s site settings, then try again.');
+});
+
+for (const [name, colorScheme, width] of [['light', 'light', 1280], ['dark', 'dark', 1280], ['light on a phone', 'light', 360], ['dark on a phone', 'dark', 360]] as const) {
   test(`the Measure view passes accessibility checks in ${name}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

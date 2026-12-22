@@ -136,7 +136,12 @@ describe('cancellations', () => {
   it('treats a dip in every seat as a speaker question, not a boost', () => {
     const { findings } = find([seat({ levelDb }), seat({ levelDb }), seat({ levelDb })]);
     expect(findings.map((f) => f.verdict)).toEqual(['Leave alone']);
-    expect(findings[0].title).toMatch(/^Weak spot at 8[5-7] Hz in every seat/);
+    expect(findings[0].title).toMatch(/^Weak spot at 8[5-7] Hz in most seats/);
+  });
+  it('does not blame the speakers when seats only happen to dip nearby', () => {
+    const near = GRID.map((hz) => peakGainDb({ hz: 92, gainDb: -4, q: 8 }, hz, FS));
+    const { findings } = find([seat({ levelDb }), seat({ levelDb: near }), seat()]);
+    expect(findings[0].title).toMatch(/in some seats/);
   });
 });
 

@@ -63,16 +63,18 @@ export function suggestCuts(seats: Seat[], schroederHz: number): PeakFilter[] {
   });
 }
 
-export type Dip = { hz: number; everySeat: boolean };
+export type Dip = { hz: number; shared: boolean };
 
-/** The deepest dips, and whether they move from seat to seat, as cancellations do. */
+/** The deepest dips, and whether most seats share them. Cancellations by the room move from seat to seat. */
 export function findDips(seats: Seat[], schroederHz: number): Dip[] {
   if (seats.length < LEAST_SEATS) return [];
-  const each = seats.map((s) => standout(s, Math.max(schroederHz, NARROW_TO_HZ)));
+  const narrowTo = Math.max(schroederHz, NARROW_TO_HZ);
+  const each = seats.map((s) => standout(s, narrowTo));
+  const all = standout(averageLevels(seats), narrowTo);
   const dips = each
     .flatMap((s) => s.map((height, i) => ({ height, i })).filter(({ height, i }) => i > 0 && i < s.length - 1 && height <= -LEAST_DIP_DB && height <= s[i - 1] && height < s[i + 1]))
     .sort((a, b) => a.height - b.height);
   const kept: typeof dips = [];
   for (const d of dips) if (kept.length < MOST_DIPS && kept.every((k) => Math.abs(k.i - d.i) >= SAME_PEAK)) kept.push(d);
-  return kept.map(({ i }) => ({ hz: GRID[i], everySeat: share(each, (s) => Math.min(...around(s, i)) <= -LEAST_IN_SEAT_DB) >= AGREE }));
+  return kept.map(({ i }) => ({ hz: GRID[i], shared: Math.min(...around(all, i)) <= -LEAST_PEAK_DB && share(each, (s) => Math.min(...around(s, i)) <= -LEAST_IN_SEAT_DB) >= AGREE }));
 }

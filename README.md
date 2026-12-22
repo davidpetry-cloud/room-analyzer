@@ -2,7 +2,7 @@
 
 **Find out why a room booms before you load in the PA.**
 
-Describe a venue, and Room Analyzer predicts the sound problems it is likely to have. For each one it explains what to do, in the order worth trying: placement, materials, angles, delay, then EQ. You don't need a microphone or an account.
+Describe a venue, and Room Analyzer predicts the sound problems it is likely to have. Then measure the real room with a microphone. For each problem it explains what to do: placement, materials, angles, delay, EQ, or nothing at all. You don't need an account, and you can predict without a microphone.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/room-analyzer-dark.png">
@@ -18,6 +18,24 @@ Describe a venue, and Room Analyzer predicts the sound problems it is likely to 
 - **Timing:** speakers that reach the audience at different times, and the delay to add
 
 You can also look at the predicted bass as a graph, read it as a table, or listen to it as a tone.
+
+## Measure a room
+
+You need a laptop or desktop, a microphone, and speakers connected to it. A measurement microphone with its own calibration file gives the most trustworthy results.
+
+1. Turn your system down, open **Measure**, and turn on the microphone.
+2. Put the microphone at ear height and press **Measure this seat**. Repeat in at least three seats.
+3. Press **Compare timing** to see which speaker arrives first.
+4. Read **What to fix**. Each item is marked Treatment, Delay, EQ or Leave alone.
+
+You also get graphs of frequency response, fading sound (a waterfall plot), decay time, reflections and phase. Every graph has a summary in words and a table. No microphone? Press **Load sample measurements**.
+
+| Browser | Measuring |
+|---|---|
+| Chrome and Edge on a computer | Tested automatically in Chromium with a simulated room |
+| Firefox on a computer | Not tested yet |
+| Safari on a Mac | Not tested yet. It can't confirm that noise suppression and automatic gain are off, so the app warns you. |
+| Phones and tablets | Can't measure. Predict and saved results still work. |
 
 ## Run it
 
@@ -35,7 +53,11 @@ Then open the address it prints.
 
 ## What it can't do
 
-- **Everything here is an estimate.** It hasn't been compared with a real room yet. Measure before you buy treatment or set EQ.
+- **Predictions are estimates.** Measure before you buy treatment or set EQ.
+- **Measuring has been tested only on simulated rooms.** Before you rely on it, compare it with an established tool such as Room EQ Wizard.
+- EQ advice needs at least three seats, because one seat can mislead.
+- It can't time subwoofers, and one delay setting is exact at only one spot.
+- Built-in and headset microphones misjudge bass and treble. Without a calibration file, results say "Uncalibrated microphone".
 - It treats the room as a box. Curved, sloped or L-shaped rooms get rough guidance only.
 - Standing waves near each other blend, so the real peak can sit a few Hz from the prediction.
 - Levels are relative. They aren't loudness (SPL) readings.
@@ -43,7 +65,7 @@ Then open the address it prints.
 
 ## Your privacy
 
-Rooms are saved only in your browser, and in files you choose to export. The built app has no tracking, and the browser blocks it from sending anything anywhere. See [SECURITY.md](SECURITY.md).
+Rooms and results are saved only in your browser, and in files you choose to export. The microphone is on only while you use it, and recordings are never saved. The built app has no tracking, and the browser blocks it from sending anything anywhere. See [SECURITY.md](SECURITY.md).
 
 ## Accessibility
 
@@ -67,15 +89,17 @@ With [Claude Code](https://code.claude.com/docs), open this folder and try:
 ## What's next
 
 1. **Predict:** done
-2. **Measure:** test a real room with a microphone
+2. **Measure:** done, waiting for a trial in a real room
 3. **Compare:** see the prediction beside the measurement, preview fixes and print a report
 
-The design and build plan are in [`docs/superpowers`](docs/superpowers).
+The design and build plans are in [`docs/superpowers`](docs/superpowers).
 
 ## Sources
 
 - **Absorption values:** the [pyroomacoustics](https://github.com/LCAV/pyroomacoustics) materials table, taken from Michael Vorländer, *Auralization*
 - **Decay target, 0.6 to 1.2 seconds for 1000 to 6000 m³:** abstract of Adelman-Larsen, Thompson and Gade, "Suitable reverberation times for halls for rock and pop music", *J. Acoust. Soc. Am.* 127(1), 2010
+- **Decay time from a recording (T20 and T30):** fitting ranges from [Siemens](https://community.sw.siemens.com/articles/en_US/Knowledge/T60-Reverberation-Times-in-Simcenter-Testlab) and the [Architectural Institute of Japan](https://news-sv.aij.or.jp/kankyo/s24/benchmark/column1/column1.html)
+- **Browser microphone settings:** [MDN browser compatibility data](https://github.com/mdn/browser-compat-data)
 - **Formulas:** checked against reference values calculated separately in Wolfram
 - **Left out:** a recommended panel angle and a floor tom range, because no reliable published figure was found
 

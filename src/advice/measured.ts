@@ -131,14 +131,14 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): Dra
     });
   }
 
-  for (const { hz, everySeat } of findDips(curves, schroeder)) {
+  for (const { hz, shared } of findDips(curves, schroeder)) {
     const pitch = `${hz.toFixed(0)} Hz`;
     drafts.push(
-      everySeat
+      shared
         ? {
             id: `dip-${output}-${hz.toFixed(0)}`,
             verdict: 'Leave alone',
-            title: `Weak spot at ${pitch} in every seat${from}`,
+            title: `Weak spot at ${pitch} in most seats${from}`,
             why: 'The speakers themselves may be weak here, or two of them may be cancelling each other.',
             action: 'Don’t boost it. Check the crossover, the polarity, and how far the speakers are from the wall behind them.',
             limits: `Boosting a cancelled pitch wastes power and can overload the speaker.${uncalibrated}`,

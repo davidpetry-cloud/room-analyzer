@@ -68,3 +68,6 @@ export const playingNow = (page: Page) =>
     meter.getFloatTimeDomainData(wave);
     return Math.max(...wave.map(Math.abs));
   });
+
+export const microphoneState = (page: Page) =>
+  page.evaluate(() => (window as unknown as { room: { output: MediaStreamAudioDestinationNode } }).room.output.stream.getAudioTracks()[0].readyState);
