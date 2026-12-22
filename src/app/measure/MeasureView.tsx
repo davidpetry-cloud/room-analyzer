@@ -8,6 +8,7 @@ import { Findings } from './Findings';
 import { LiveAnalyzer } from './LiveAnalyzer';
 import { SeatGraphs } from './SeatGraphs';
 import { SeatList } from './SeatList';
+import { placeSeat } from './SeatPosition';
 import { SetUp } from './SetUp';
 import { TimingPanel } from './TimingPanel';
 import { useMeasuring, type Update } from './useMeasuring';
@@ -52,7 +53,7 @@ export function MeasureView({ venue, units, measurements, onChange, onSample }: 
         </div>
       </section>
       <section className="panel" aria-labelledby="seats-title">
-        <SeatList seats={measurements.seats} m={m} canMeasure={able} onRemove={remove('seats')} />
+        <SeatList seats={measurements.seats} m={m} room={venue.room} units={units} canMeasure={able} onRemove={remove('seats')} onPlace={(id, place) => onChange((old) => placeSeat(old, id, place))} />
       </section>
       <section className="panel" aria-labelledby="timing-title">
         <TimingPanel pairs={measurements.pairs} m={m} canMeasure={able} onRemove={remove('pairs')} />

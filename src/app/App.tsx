@@ -10,6 +10,7 @@ import { FixPanel } from './FixPanel';
 import { HelpView } from './HelpView';
 import { MeasureView } from './measure/MeasureView';
 import { MAX_SEATS } from './limits';
+import { placeSeat } from './measure/SeatPosition';
 import { Menu } from './Menu';
 import { ProblemList } from './ProblemList';
 import { ResponseGraph } from './ResponseGraph';
@@ -243,7 +244,7 @@ export function App() {
         </section>
         <section className="drawing" aria-labelledby="drawing-title">
           <h2 id="drawing-title">Room plan</h2>
-          <RoomView venue={venue} problem={selected} units={units} onMove={setVenue} />
+          <RoomView venue={venue} problem={selected} units={units} onMove={setVenue} seats={project.measurements.seats} onMoveSeat={(id, place) => change((m) => placeSeat(m, id, place))} />
         </section>
         <section className="problems" aria-labelledby="problems-title">
           <h2 id="problems-title">{countText}</h2>

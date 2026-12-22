@@ -178,13 +178,13 @@ details[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
 .tick { fill: var(--muted); }
 .marker { cursor: grab; touch-action: none; }
 .marker:active { cursor: grabbing; }
-.marker circle, .marker rect { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; }
+.marker circle, .marker rect, .marker path { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; }
 .marker.sub rect { fill: var(--ink); stroke: var(--panel); }
 .marker text { font-size: 12px; font-weight: 700; fill: var(--ink); user-select: none; }
 .marker.sub text { fill: var(--panel); }
 .marker.involved circle, .marker.involved rect { stroke: var(--high); stroke-width: 4; }
 .marker:focus-visible { outline: none; }
-.marker:focus-visible circle, .marker:focus-visible rect { stroke: var(--accent); stroke-width: 5; }
+.marker:focus-visible circle, .marker:focus-visible rect, .marker:focus-visible path { stroke: var(--accent); stroke-width: 5; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.9375rem; }
 .swatches { display: flex; border: 1px solid var(--control-edge); }
 .swatches i { width: 1.5rem; height: 0.875rem; }
@@ -279,6 +279,7 @@ tbody th { font-weight: 400; }
 .panel { background: var(--panel); border-radius: 10px; padding: 1.25rem; min-width: 0; }
 .panel p { max-width: 72ch; }
 .plain { min-width: 0; margin: 0; padding: 0; border: 0; }
+.plain > legend { padding: 0; margin-bottom: 0.375rem; font-weight: 700; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); color: var(--on-accent); }
@@ -294,6 +295,9 @@ tbody th { font-weight: 400; }
 .results li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding-block: 0.625rem; border-bottom: 1px solid var(--line); }
 .result { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .result p { font-size: 0.9375rem; color: var(--muted); }
+.place { border: 0; }
+.place summary { min-height: 44px; font-size: 0.9375rem; font-weight: 600; }
+.place .field-row { max-width: 28rem; padding-bottom: 0.5rem; }
 .notes { display: grid; gap: 0.375rem; margin-bottom: 1rem; }
 .dock { position: sticky; bottom: 0; grid-column: 1 / -1; z-index: 1; }
 .dock.open {

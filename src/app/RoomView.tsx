@@ -3,11 +3,21 @@ import { modePressure, nullPositions, type Mode } from '../acoustics/modes';
 import type { Room, SurfaceId, Vec3, Venue } from '../acoustics/types';
 import { audienceCenter, type Problem } from '../advice/problems';
 import { INSTRUMENTS } from '../data/instruments';
+import type { SeatResult } from '../measure/analyze';
 import { formatLength, type Units } from './units';
 import { useWidth } from './useWidth';
 
-type Props = { venue: Venue; problem: Problem | undefined; units: Units; onMove: (venue: Venue) => void };
-type Item = { id: string; list: 'speakers' | 'instruments'; name: string; kind: string; pos: Vec3 };
+type Seat = Pick<SeatResult, 'id' | 'name' | 'position'>;
+type Props = {
+  venue: Venue;
+  problem: Problem | undefined;
+  units: Units;
+  onMove: (venue: Venue) => void;
+  /** Measured seats. The ones with a position are drawn by number. */
+  seats?: Seat[];
+  onMoveSeat?: (id: string, place: { x: number; y: number }) => void;
+};
+type Item = { id: string; list: 'speakers' | 'instruments' | 'seats'; name: string; kind: string; mark: string; pos: Vec3 };
 type View = 'top' | 'side';
 
 const PAD = 22;
@@ -26,16 +36,24 @@ export function initials(name: string): string {
   return letters.toUpperCase() || '?';
 }
 
-function itemsOf(venue: Venue): Item[] {
-  return [
+function itemsOf(venue: Venue, seats: Seat[] = []): Item[] {
+  const { z } = audienceCenter(venue);
+  const items: Omit<Item, 'mark'>[] = [
     ...venue.instruments.map((i) => ({ id: i.id, list: 'instruments' as const, name: INSTRUMENTS[i.instrumentId]!.label, kind: 'instrument', pos: i.pos })),
     ...venue.speakers.map((s) => ({ id: s.id, list: 'speakers' as const, name: s.name || 'Speaker', kind: s.kind, pos: s.pos })),
   ];
+  return [
+    ...items.map((i) => ({ ...i, mark: initials(i.name) })),
+    ...seats.flatMap((s, i) => (s.position ? [{ id: s.id, list: 'seats' as const, name: s.name, kind: 'seat', mark: `${i + 1}`, pos: { ...s.position, z } }] : [])),
+  ];
+}
+
+function keepInside({ lengthM, widthM, heightM }: Room, to: Vec3): Vec3 {
+  return { x: tidy(clamp(to.x, lengthM)), y: tidy(clamp(to.y, widthM)), z: tidy(clamp(to.z, heightM)) };
 }
 
 function moveItem(venue: Venue, item: Item, to: Vec3): Venue {
-  const { lengthM, widthM, heightM } = venue.room;
-  const pos = { x: tidy(clamp(to.x, lengthM)), y: tidy(clamp(to.y, widthM)), z: tidy(clamp(to.z, heightM)) };
+  const pos = keepInside(venue.room, to);
   return item.list === 'speakers'
     ? { ...venue, speakers: venue.speakers.map((s) => (s.id === item.id ? { ...s, pos } : s)) }
     : { ...venue, instruments: venue.instruments.map((i) => (i.id === item.id ? { ...i, pos } : i)) };
@@ -89,7 +107,7 @@ const EDGES: Record<View, Partial<Record<SurfaceId, (w: number, h: number) => st
   },
 };
 
-function Drawing({ venue, problem, units, onMove, view, scale }: Props & { view: View; scale: number }) {
+function Drawing({ venue, problem, units, onMove, seats: placed, onMoveSeat, view, scale }: Props & { view: View; scale: number }) {
   const svg = useRef<SVGSVGElement>(null);
   const { room, stage, audience } = venue;
   const top = view === 'top';
@@ -99,6 +117,11 @@ function Drawing({ venue, problem, units, onMove, view, scale }: Props & { view:
   const down = (p: Vec3) => (top ? p.y : room.heightM - p.z) * scale;
   const isWave = problem?.kind === 'standingWave';
 
+  const move = (item: Item, to: Vec3) => {
+    if (item.list !== 'seats') return onMove(moveItem(venue, item, to));
+    const { x, y } = keepInside(room, to);
+    onMoveSeat?.(item.id, { x, y });
+  };
   const drag = (item: Item) => (e: PointerEvent<SVGGElement>) => {
     if (e.type === 'pointerdown') {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -108,7 +131,7 @@ function Drawing({ venue, problem, units, onMove, view, scale }: Props & { view:
     const box = svg.current!.getBoundingClientRect();
     const x = (e.clientX - box.left - PAD) / scale;
     const d = (e.clientY - box.top - PAD) / scale;
-    onMove(moveItem(venue, item, top ? { ...item.pos, x, y: d } : { ...item.pos, x, z: room.heightM - d }));
+    move(item, top ? { ...item.pos, x, y: d } : { ...item.pos, x, z: room.heightM - d });
   };
   const nudge = (item: Item) => (e: KeyboardEvent) => {
     const { x, y, z } = item.pos;
@@ -123,7 +146,7 @@ function Drawing({ venue, problem, units, onMove, view, scale }: Props & { view:
     const target = to[e.key];
     if (!target) return;
     e.preventDefault();
-    onMove(moveItem(venue, item, target));
+    move(item, target);
   };
 
   const rect = (x0: number, x1: number, d0: number, d1: number) => ({
@@ -169,7 +192,7 @@ function Drawing({ venue, problem, units, onMove, view, scale }: Props & { view:
         {problem?.surfaces.map((s) => EDGES[view][s] && <path key={s} className="problem-edge" d={EDGES[view][s]!(w, h)} />)}
         <text className="dimension" x={w / 2} y={-8} textAnchor="middle">{formatLength(room.lengthM, units)}</text>
         <text className="dimension" transform={`translate(${w + 15} ${h / 2}) rotate(-90)`} textAnchor="middle">{formatLength(depth, units)}</text>
-        {itemsOf(venue).filter((item) => item.pos.x <= room.lengthM && item.pos.y <= room.widthM && item.pos.z <= room.heightM).map((item) => (
+        {itemsOf(venue, top ? placed : []).filter((item) => item.pos.x <= room.lengthM && item.pos.y <= room.widthM && item.pos.z <= room.heightM).map((item) => (
           <g
             key={item.id}
             className={`marker ${item.kind}${problem?.itemIds.includes(item.id) ? ' involved' : ''}`}
@@ -181,12 +204,12 @@ function Drawing({ venue, problem, units, onMove, view, scale }: Props & { view:
                   role: 'button',
                   tabIndex: 0,
                   onKeyDown: nudge(item),
-                  'aria-label': `${initials(item.name)} ${item.name}, ${formatLength(item.pos.x, units)} from the stage wall, ${formatLength(item.pos.y, units)} from the left wall, ${formatLength(item.pos.z, units)} high. Arrow keys move it, Page Up and Page Down change its height.`,
+                  'aria-label': `${item.mark} ${item.name}, ${item.list === 'seats' ? 'measured seat, ' : ''}${formatLength(item.pos.x, units)} from the stage wall, ${formatLength(item.pos.y, units)} from the left wall${item.list === 'seats' ? '. Arrow keys move it.' : `, ${formatLength(item.pos.z, units)} high. Arrow keys move it, Page Up and Page Down change its height.`}`,
                 }
               : { 'aria-hidden': true })}
           >
-            {item.kind === 'instrument' ? <circle r={MARK} /> : <rect x={-MARK} y={-MARK} width={MARK * 2} height={MARK * 2} rx={item.kind === 'sub' ? 0 : 5} />}
-            <text y="4" textAnchor="middle">{initials(item.name)}</text>
+            {item.kind === 'seat' ? <path d={`M0 ${-MARK - 4}L${MARK + 4} 0L0 ${MARK + 4}L${-MARK - 4} 0Z`} /> : item.kind === 'instrument' ? <circle r={MARK} /> : <rect x={-MARK} y={-MARK} width={MARK * 2} height={MARK * 2} rx={item.kind === 'sub' ? 0 : 5} />}
+            <text y="4" textAnchor="middle">{item.mark}</text>
           </g>
         ))}
       </g>
@@ -210,14 +233,14 @@ function StageTape({ x, y, width, height }: { x: number; y: number; width: numbe
   );
 }
 
-export function RoomView({ venue, problem, units, onMove }: Props) {
+export function RoomView({ venue, problem, units, onMove, seats, onMoveSeat }: Props) {
   const [box, width] = useWidth<HTMLDivElement>(640);
   const { lengthM, widthM, heightM } = venue.room;
   const scale = Math.min((width - PAD * 2) / lengthM, 420 / widthM, 260 / heightM);
   const isWave = problem?.kind === 'standingWave';
-  const shared = { venue, problem, units, onMove, scale };
+  const shared = { venue, problem, units, onMove, scale, ...(seats && { seats }), ...(onMoveSeat && { onMoveSeat }) };
   const seen = new Set<string>();
-  const key = itemsOf(venue).filter(({ name }) => !seen.has(name) && seen.add(name));
+  const key = itemsOf(venue, seats).filter(({ mark, name }) => !seen.has(`${mark} ${name}`) && seen.add(`${mark} ${name}`));
 
   return (
     <div className="room-view" ref={box}>
@@ -244,7 +267,7 @@ export function RoomView({ venue, problem, units, onMove }: Props) {
       )}
       {key.length > 0 && (
         <ul className="marker-key" aria-label="Items in the drawing">
-          {key.map((i) => <li key={i.id}><b>{initials(i.name)}</b> {i.name}</li>)}
+          {key.map((i) => <li key={i.id}><b>{i.mark}</b> {i.name}</li>)}
         </ul>
       )}
       <p className="graph-note">Drag an item to move it, or select it and use the arrow keys.</p>

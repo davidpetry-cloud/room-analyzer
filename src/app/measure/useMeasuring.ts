@@ -145,7 +145,7 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
     return result.ok;
   }
 
-  const measureSeat = (seat: { id: string; name: string; output: Output }) => {
+  const measureSeat = ({ position, ...seat }: { id: string; name: string; output: Output; position?: { x: number; y: number } }) => {
     // Long enough for the room to go quiet, going by the prediction.
     const tailS = Math.min(6, Math.max(2, 1.5 * Math.max(...Object.values(decayTimes(venue)))));
     return run(
@@ -154,7 +154,13 @@ export function useMeasuring(venue: Venue, onChange: Update, onSample: (sample: 
       false,
       ({ recording, timeline }) =>
         analyzeSeatInWorker(recording, timeline, { ...seat, source: 'measured', processed: Object.values(mic!.processing).includes('on'), ...(calibration ? { calibration } : {}) }),
-      ({ seat: result }) => onChange((m) => ({ ...realOnly(m), seats: put(realOnly(m).seats, result) })),
+      ({ seat: result }) =>
+        onChange((m) => {
+          const real = realOnly(m);
+          // Repeating a seat keeps where it is, including a change made while it was measured.
+          const place = real.seats.find((s) => s.id === seat.id)?.position ?? position;
+          return { ...real, seats: put(real.seats, place ? { ...result, position: place } : result) };
+        }),
       `${seat.name} is measured.`,
     );
   };
