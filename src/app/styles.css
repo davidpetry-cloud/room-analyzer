@@ -73,6 +73,9 @@ input[aria-invalid='true'] { border: 2px solid var(--high); }
   padding: 0.5rem 1.5rem; background: var(--panel); border-bottom: 1px solid var(--line);
 }
 html { scroll-padding-top: 5rem; }
+/* Keeps whatever has the keyboard focus clear of the message bar, which wraps to more lines on a phone. */
+html:has(.dock.open) { scroll-padding-bottom: 14rem; }
+@media (min-width: 48rem) { html:has(.dock.open) { scroll-padding-bottom: 7rem; } }
 .menus { display: flex; gap: 0.5rem; }
 .menu { position: relative; border: 0; }
 .menu > summary {
