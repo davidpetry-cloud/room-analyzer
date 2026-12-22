@@ -404,3 +404,29 @@ main.help { max-width: 52rem; grid-template-columns: minmax(0, 1fr); }
 .help dd { margin: 0; max-width: 72ch; }
 .help a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
 .credit { padding: 1rem 1.5rem 1.5rem; color: var(--muted); text-align: center; }
+
+/* Paper: always light, with nothing to press */
+.print-only { display: none; }
+@media print {
+  :root, :root[data-theme] { color-scheme: light; --ground: #ffffff; }
+  html { font-size: 13px; }
+  .skip, .top, .notice, .next, button, .button, summary, .data-table, .listen, .tooltip { display: none !important; }
+  main, main.plan { display: block; max-width: none; padding: 0; }
+  main.plan > * { margin-bottom: 1.25rem; }
+  .panel { padding: 0; border-radius: 0; }
+  .print-only { display: block; }
+  .credit { padding: 0; text-align: start; }
+  h2, h3, h4, .tags, .plan-list > li > :not(.steps-to-take) { break-after: avoid; }
+  .credit, .print-only { break-before: avoid; }
+  p, .graph, .wide-table, .safety, .settings-list { break-inside: avoid; }
+  /* The words already say why these aren't worth doing. */
+  .no-gain .preview { display: none; }
+  .plan-list > li { padding-block: 0.75rem; }
+  .graph { gap: 0.25rem; margin-top: 0.5rem; }
+  .graph h3 { font-size: 1rem; }
+  .graph svg { width: 60%; height: auto; }
+  .graph [data-testid='summary'] { font-size: 0.875rem; }
+  /* Browsers leave out background colors unless asked. */
+  .fix::before, .line-key i { print-color-adjust: exact; }
+  .agreement.strong { background: none; border: 2px solid var(--ink); color: var(--ink); }
+}

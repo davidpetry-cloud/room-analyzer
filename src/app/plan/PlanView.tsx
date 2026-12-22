@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Venue } from '../../acoustics/types';
 import { comparePlan, GOOD_FIT, type PlanItem } from '../../advice/compare';
 import { fixesFor, type Fix, type FixKind } from '../../advice/fixes';
@@ -44,6 +44,28 @@ export function PlanView({ venue, analysis, measurements, units, onDecay }: Prop
     return { entries, ...rest };
   }, [venue, analysis, measurements, units]);
 
+  /** Paper can't be clicked, so everything but the data tables opens for printing and closes again after. */
+  const page = useRef<HTMLElement>(null);
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    let opened: HTMLDetailsElement[] = [];
+    const open = () => {
+      setToday(new Date());
+      opened = [...opened, ...page.current!.querySelectorAll<HTMLDetailsElement>('details:not([open], .data-table)')];
+      opened.forEach((d) => (d.open = true));
+    };
+    const close = () => {
+      opened.forEach((d) => (d.open = false));
+      opened = [];
+    };
+    window.addEventListener('beforeprint', open);
+    window.addEventListener('afterprint', close);
+    return () => {
+      window.removeEventListener('beforeprint', open);
+      window.removeEventListener('afterprint', close);
+    };
+  }, []);
+
   const simulated = [...seats, ...pairs].some((m) => m.source === 'simulated');
   const nothingYet = !seats.length && !pairs.length && !venue.speakers.length && !venue.instruments.length;
   const minor = entries.filter((e) => e.label === 'Estimate' && e.severity === 'Low');
@@ -51,7 +73,7 @@ export function PlanView({ venue, analysis, measurements, units, onDecay }: Prop
   const main = entries.filter((e) => !minor.includes(e) && !alone.includes(e));
 
   return (
-    <main className="plan">
+    <main className="plan" ref={page}>
       <div className="plan-head">
         <div>
           <h2 tabIndex={-1}>Your plan for {venue.name.trim() || 'this room'}</h2>
@@ -78,6 +100,9 @@ export function PlanView({ venue, analysis, measurements, units, onDecay }: Prop
           </section>
           <Settings entries={entries} measurements={measurements} />
           <MeasuredDecay venue={venue} analysis={analysis} measurements={measurements} simulated={simulated} onDecay={onDecay} />
+          <p className="print-only">
+            {`Printed ${today.toLocaleDateString('en-US', { dateStyle: 'long' })}. Predictions are estimates for a simple box-shaped room, so measure before you buy treatment or set EQ. Have a qualified rigger install anything overhead, and check that materials meet local fire rules.`}
+          </p>
         </>
       )}
     </main>
@@ -134,7 +159,7 @@ function Item({ entry, measurements }: ItemProps) {
 
 function PredictedFix({ step: { fix, preview, helps } }: { step: Step }) {
   return (
-    <div>
+    <div className={helps ? undefined : 'no-gain'}>
       <div className="fix-head">
         <h4>{FIX_NAMES[fix.kind]}</h4>
         {!helps && <span className="verdict">Not worth it here</span>}

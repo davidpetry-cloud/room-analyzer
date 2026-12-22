@@ -47,7 +47,7 @@ export function LineChart({ title, summary, picture, x, y, series, marks = [], j
       <h3 id={id}>{title}</h3>
       <p data-testid="summary">{summary}</p>
       <div className="plot">
-        <svg width={width} height={HEIGHT} role="img" aria-label={`${picture} The same data is in the table below.`} onPointerMove={track} onPointerDown={track} onPointerLeave={() => setHover(null)}>
+        <svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={`${picture} The same data is in the table below.`} onPointerMove={track} onPointerDown={track} onPointerLeave={() => setHover(null)}>
           {y.ticks.map((t) => (
             <g key={t.at}>
               <line className={t.at === y.base ? 'axis' : 'grid'} x1={PAD.left} x2={width - PAD.right} y1={yAt(t.at)} y2={yAt(t.at)} />
