@@ -1,7 +1,10 @@
 name: Publish
 
-# Started by hand only: Actions > Publish > Run workflow. Nothing else puts the app online.
+# Runs after every merge into main, which needs the owner's permission. Nothing goes online unless every
+# check below passes. To run it by hand: Actions > Publish > Run workflow.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
