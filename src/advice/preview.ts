@@ -23,7 +23,7 @@ const NO_CHANGE_DB = 1;
 const NOTICEABLE_DB = 3;
 const PANEL = MATERIALS.panel_fabric_covered_6pcf!;
 const WALLS = SURFACES.filter((s) => s !== 'floor' && s !== 'ceiling');
-const FROM_WALL = { x: 'from the stage wall', y: 'from the left wall', z: 'above the floor' };
+const FROM_WALL = { x: 'from the upstage wall', y: 'from the house left wall', z: 'above the floor' };
 
 const none = (summary: string): Preview => ({ kind: 'none', summary });
 const cutDb = (cuts: readonly PeakFilter[], hz: number) => cuts.reduce((sum, cut) => sum + peakGainDb(cut, hz, SAMPLE_RATE), 0);

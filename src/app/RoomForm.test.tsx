@@ -108,18 +108,39 @@ describe('after review', () => {
   const errorOf = (field: HTMLInputElement) =>
     field.ariaInvalid === 'true' ? document.getElementById(field.getAttribute('aria-describedby')!)!.textContent : null;
 
-  it('uses an edge that becomes valid when its partner changes', async () => {
+  it('sets the stage by width and depth, and moves it without resizing it', async () => {
     const user = start();
-    const front = () => box('Front edge, from stage wall', 1);
-    await retype(user, front(), '16');
-    expect(errorOf(front())).toContain('Enter a distance');
-    await vi.waitFor(() => expect(saved().audience.x0).toBe(5));
-    await retype(user, box('Rear edge, from stage wall', 1), '25');
-    expect(errorOf(front())).toBeNull();
-    await vi.waitFor(() => expect(saved().audience).toMatchObject({ x0: 16, x1: 25 }), { timeout: 2000 });
+    await retype(user, box('Width, stage right to stage left'), '6');
+    await retype(user, box('Depth, upstage to downstage'), '3');
+    await vi.waitFor(() => expect(saved().stage).toMatchObject({ x0: 0, x1: 3, y0: 1, y1: 7 }), { timeout: 2000 });
+    await retype(user, box('Upstage edge, from upstage wall'), '2');
+    await retype(user, box('Stage right edge, from house left wall'), '1.5');
+    await vi.waitFor(() => expect(saved().stage).toMatchObject({ x0: 2, x1: 5, y0: 1.5, y1: 7.5, heightM: 1 }), { timeout: 2000 });
   });
 
-  it.each([['Length', 0, '197'], ['Height', 0, '66'], ['Front edge, from stage wall', 1, '46']] as const)(
+  it('uses a depth that becomes valid when the stage moves', async () => {
+    const user = start();
+    await retype(user, box('Upstage edge, from upstage wall'), '50');
+    await retype(user, box('Depth, upstage to downstage'), '20');
+    expect(errorOf(box('Depth, upstage to downstage'))).toContain('Enter a depth');
+    await retype(user, box('Upstage edge, from upstage wall'), '5');
+    expect(errorOf(box('Depth, upstage to downstage'))).toBeNull();
+    await vi.waitFor(() => expect(saved().stage).toMatchObject({ x0: 5, x1: 25 }), { timeout: 2000 });
+  });
+
+  it('moves the audience without resizing it', async () => {
+    const user = start();
+    await retype(user, box('Front row, from upstage wall'), '16');
+    await vi.waitFor(() => expect(saved().audience).toMatchObject({ x0: 16, x1: 25, y0: 1, y1: 9 }), { timeout: 2000 });
+  });
+
+  it('says where each speaker and instrument stands', () => {
+    start();
+    expect(screen.getByRole('group', { name: 'Left main' }).textContent).toContain('Downstage right');
+    expect(screen.getByRole('group', { name: 'Kick drum' }).textContent).toContain('Center stage');
+  });
+
+  it.each([['Length', 0, '197'], ['Height', 0, '66'], ['Depth, upstage to downstage', 0, '197']] as const)(
     'accepts the limit it states for %s', async (name, i, text) => {
       const user = start('ft');
       await retype(user, box(name, i), text);

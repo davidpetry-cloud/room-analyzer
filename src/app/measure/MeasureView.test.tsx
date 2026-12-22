@@ -381,14 +381,14 @@ it('saves a seat’s position when one was given, and starts the next seat witho
   const user = userEvent.setup();
   render(<Spy />);
   await user.click(button('Turn on microphone'));
-  await user.type(field('From stage wall', newSeat()), '20');
-  await user.type(field('From left wall', newSeat()), '10');
+  await user.type(field('From upstage wall', newSeat()), '20');
+  await user.type(field('From house left wall', newSeat()), '10');
   await user.click(button('Measure this seat'));
   await finish(recorded);
   const { position } = seen.at(-1)!.seats[0];
   expect(position!.x).toBeCloseTo(6.096);
   expect(position!.y).toBeCloseTo(3.048);
-  expect(field('From stage wall', newSeat()).value).toBe('');
+  expect(field('From upstage wall', newSeat()).value).toBe('');
 
   await user.click(button('Measure this seat'));
   await finish(recorded);
@@ -410,23 +410,23 @@ it('takes a position after measuring, and only uses it once both distances are i
   const user = userEvent.setup();
   render(<Spy />);
   await user.click(screen.getByText('Add a position'));
-  await user.type(field('From stage wall', placeOf('Center')), '9');
+  await user.type(field('From upstage wall', placeOf('Center')), '9');
   expect(latest.seats[0].position).toBeUndefined();
-  await user.type(field('From left wall', placeOf('Center')), '5.4');
+  await user.type(field('From house left wall', placeOf('Center')), '5.4');
   expect(latest.seats[0].position).toEqual({ x: 9, y: 5.4 });
-  expect(screen.getByText('9 m from the stage wall, 5.4 m from the left wall')).toBeTruthy();
-  await user.clear(field('From left wall', placeOf('Center')));
+  expect(screen.getByText('9 m from the upstage wall, 5.4 m from the house left wall')).toBeTruthy();
+  await user.clear(field('From house left wall', placeOf('Center')));
   expect(latest.seats[0].position).toBeUndefined();
-  expect(field('From stage wall', placeOf('Center')).value).toBe('9');
+  expect(field('From upstage wall', placeOf('Center')).value).toBe('9');
 });
 
 it('refuses a position outside the room and gives the range', async () => {
   const { user } = await ready();
-  await user.type(field('From stage wall', newSeat()), '16');
+  await user.type(field('From upstage wall', newSeat()), '16');
   expect(within(newSeat()).getByText(/Enter a distance between 0 and 15 m/)).toBeTruthy();
 });
 
 it('says when a room change left a seat outside', () => {
   render(<Page start={{ seats: [{ ...seat('a', 'Back row'), position: { x: 20, y: 5 } }], pairs: [] }} />);
-  expect(screen.getByText('20 m from the stage wall, 5 m from the left wall. Outside the room, so it isn’t used.')).toBeTruthy();
+  expect(screen.getByText('20 m from the upstage wall, 5 m from the house left wall. Outside the room, so it isn’t used.')).toBeTruthy();
 });

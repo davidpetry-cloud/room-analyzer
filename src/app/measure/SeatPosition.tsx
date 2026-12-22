@@ -36,8 +36,8 @@ export function SeatPosition({ legend, place, room, units, onChange }: Props) {
     <fieldset className="plain">
       <legend>{legend}</legend>
       <div className="field-row">
-        <LengthField label="From stage wall" noun="distance" value={at.x} units={units} range={[0, room.lengthM]} onChange={set('x')} onClear={() => set('x')(undefined)} />
-        <LengthField label="From left wall" noun="distance" value={at.y} units={units} range={[0, room.widthM]} onChange={set('y')} onClear={() => set('y')(undefined)} />
+        <LengthField label="From upstage wall" noun="distance" value={at.x} units={units} range={[0, room.lengthM]} onChange={set('x')} onClear={() => set('x')(undefined)} />
+        <LengthField label="From house left wall" noun="distance" value={at.y} units={units} range={[0, room.widthM]} onChange={set('y')} onClear={() => set('y')(undefined)} />
       </div>
     </fieldset>
   );

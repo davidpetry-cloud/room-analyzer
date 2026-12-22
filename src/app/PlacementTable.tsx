@@ -2,17 +2,21 @@ import type { PlacedInstrument, Speaker, Vec3, Venue } from '../acoustics/types'
 import { INSTRUMENTS } from '../data/instruments';
 import { focusAdd, LengthField, SelectField, TextField } from './fields';
 import { LIMITS, MAX_ITEMS } from './limits';
+import { areaOf, sentence } from './stagePlan';
 import type { Units } from './units';
 
 type Props = { venue: Venue; units: Units; onChange: (venue: Venue) => void };
 
-function PositionFields({ pos, units, onChange }: { pos: Vec3; units: Units; onChange: (pos: Vec3) => void }) {
+function PositionFields({ venue, pos, units, onChange }: { venue: Venue; pos: Vec3; units: Units; onChange: (pos: Vec3) => void }) {
   return (
-    <div className="field-row">
-      <LengthField label="From stage wall" noun="distance" value={pos.x} units={units} onChange={(x) => onChange({ ...pos, x })} />
-      <LengthField label="From left wall" noun="distance" value={pos.y} units={units} onChange={(y) => onChange({ ...pos, y })} />
-      <LengthField label="Above floor" noun="height" value={pos.z} units={units} range={LIMITS.up} onChange={(z) => onChange({ ...pos, z })} />
-    </div>
+    <>
+      <p className="field-hint">{sentence(areaOf(venue, pos))}</p>
+      <div className="field-row">
+        <LengthField label="From upstage wall" noun="distance" value={pos.x} units={units} onChange={(x) => onChange({ ...pos, x })} />
+        <LengthField label="From house left wall" noun="distance" value={pos.y} units={units} onChange={(y) => onChange({ ...pos, y })} />
+        <LengthField label="Above house floor" noun="height" value={pos.z} units={units} range={LIMITS.up} onChange={(z) => onChange({ ...pos, z })} />
+      </div>
+    </>
   );
 }
 
@@ -38,7 +42,7 @@ export function SpeakerTable({ venue, units, onChange }: Props) {
             <option value="sub">Subwoofer</option>
             <option value="monitor">Stage monitor</option>
           </SelectField>
-          <PositionFields pos={s.pos} units={units} onChange={(pos) => update(s.id, { pos })} />
+          <PositionFields venue={venue} pos={s.pos} units={units} onChange={(pos) => update(s.id, { pos })} />
           <button type="button" className="quiet" onClick={(e) => { focusAdd(e); onChange({ ...venue, speakers: speakers.filter((x) => x.id !== s.id) }); }}>
             Remove {s.name || `speaker ${i + 1}`}
           </button>
@@ -77,7 +81,7 @@ export function InstrumentTable({ venue, units, onChange }: Props) {
                 <option key={i.id} value={i.id}>{i.label}</option>
               ))}
             </SelectField>
-            <PositionFields pos={item.pos} units={units} onChange={(pos) => update(item.id, { pos })} />
+            <PositionFields venue={venue} pos={item.pos} units={units} onChange={(pos) => update(item.id, { pos })} />
             <button
               type="button"
               className="quiet"

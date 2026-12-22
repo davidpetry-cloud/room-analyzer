@@ -5,12 +5,12 @@ import { MATERIALS } from '../data/materials';
 import { focusAdd, LengthField, NumberField, SelectField, TextField } from './fields';
 import { LIMITS, MAX_ITEMS } from './limits';
 import { InstrumentTable, SpeakerTable } from './PlacementTable';
+import { sentence } from './stagePlan';
 import type { Units } from './units';
 
 type Props = { venue: Venue; units: Units; onChange: (venue: Venue) => void };
 
 const SURFACES = Object.keys(SURFACE_NAMES) as SurfaceId[];
-const title = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const plainNumber = (text: string) => {
   const clean = text.trim().replace(',', '.');
   return /^-?(\d+\.?\d*|\.\d+)$/.test(clean) ? Number(clean) : null;
@@ -41,14 +41,32 @@ function Section({ name, open, children }: { name: string; open?: boolean; child
   );
 }
 
-function AreaFields<T extends Rect>({ area, units, onChange }: { area: T; units: Units; onChange: (area: T) => void }) {
-  const max = LIMITS.across[1];
+const FURTHEST = LIMITS.across[1];
+type AreaLabels = { width: string; depth: string; near: string; side: string };
+const STAGE_LABELS: AreaLabels = {
+  width: 'Width, stage right to stage left',
+  depth: 'Depth, upstage to downstage',
+  near: 'Upstage edge, from upstage wall',
+  side: 'Stage right edge, from house left wall',
+};
+const AUDIENCE_LABELS: AreaLabels = {
+  width: 'Width, house left to house right',
+  depth: 'Depth, front row to back row',
+  near: 'Front row, from upstage wall',
+  side: 'House left edge, from house left wall',
+};
+
+/** An area by its size and where it starts. Moving it keeps its size. */
+function AreaFields<T extends Rect>({ area, labels, units, onChange }: { area: T; labels: AreaLabels; units: Units; onChange: (area: T) => void }) {
+  const depth = area.x1 - area.x0;
+  const width = area.y1 - area.y0;
+  const end = (start: number, size: number) => Math.min(start + size, FURTHEST);
   return (
     <div className="field-row">
-      <LengthField label="Front edge, from stage wall" noun="distance" value={area.x0} units={units} range={[0, area.x1]} onChange={(x0) => onChange({ ...area, x0 })} />
-      <LengthField label="Rear edge, from stage wall" noun="distance" value={area.x1} units={units} range={[area.x0, max]} onChange={(x1) => onChange({ ...area, x1 })} />
-      <LengthField label="Left edge, from left wall" noun="distance" value={area.y0} units={units} range={[0, area.y1]} onChange={(y0) => onChange({ ...area, y0 })} />
-      <LengthField label="Right edge, from left wall" noun="distance" value={area.y1} units={units} range={[area.y0, max]} onChange={(y1) => onChange({ ...area, y1 })} />
+      <LengthField label={labels.width} noun="width" value={width} units={units} range={[0, FURTHEST - area.y0]} onChange={(size) => onChange({ ...area, y1: end(area.y0, size) })} />
+      <LengthField label={labels.depth} noun="depth" value={depth} units={units} range={[0, FURTHEST - area.x0]} onChange={(size) => onChange({ ...area, x1: end(area.x0, size) })} />
+      <LengthField label={labels.near} noun="distance" value={area.x0} units={units} range={[0, FURTHEST - depth]} onChange={(x0) => onChange({ ...area, x0, x1: end(x0, depth) })} />
+      <LengthField label={labels.side} noun="distance" value={area.y0} units={units} range={[0, FURTHEST - width]} onChange={(y0) => onChange({ ...area, y0, y1: end(y0, width) })} />
     </div>
   );
 }
@@ -112,7 +130,7 @@ export function RoomForm({ venue, units, onChange }: Props) {
 
       <Section name="Surfaces">
         {SURFACES.map((s) => (
-          <SelectField key={s} label={title(SURFACE_NAMES[s])} value={venue.surfaces[s]} onChange={(id) => onChange({ ...venue, surfaces: { ...venue.surfaces, [s]: id } })}>
+          <SelectField key={s} label={sentence(SURFACE_NAMES[s])} value={venue.surfaces[s]} onChange={(id) => onChange({ ...venue, surfaces: { ...venue.surfaces, [s]: id } })}>
             <MaterialOptions />
           </SelectField>
         ))}
@@ -120,7 +138,7 @@ export function RoomForm({ venue, units, onChange }: Props) {
           <fieldset key={p.id} className="item">
             <legend>Panel or curtain {i + 1}</legend>
             <SelectField label="Where" value={p.surface} onChange={(surface) => setPatch(p.id, { surface: surface as SurfaceId })}>
-              {SURFACES.map((s) => <option key={s} value={s}>{title(SURFACE_NAMES[s])}</option>)}
+              {SURFACES.map((s) => <option key={s} value={s}>{sentence(SURFACE_NAMES[s])}</option>)}
             </SelectField>
             <SelectField label="Material" value={p.materialId} onChange={(materialId) => setPatch(p.id, { materialId })}>
               <MaterialOptions />
@@ -160,8 +178,9 @@ export function RoomForm({ venue, units, onChange }: Props) {
       </Section>
 
       <Section name="Stage">
-        <AreaFields area={venue.stage} units={units} onChange={(stage) => onChange({ ...venue, stage })} />
-        <LengthField label="Stage height" noun="height" value={venue.stage.heightM} units={units} range={LIMITS.up} onChange={(heightM) => onChange({ ...venue, stage: { ...venue.stage, heightM } })} />
+        <p className="field-hint">Stage left and right are the performer’s, facing the audience. House left and right are the audience’s, facing the stage. So house left is stage right, where the left main speaker goes.</p>
+        <AreaFields area={venue.stage} labels={STAGE_LABELS} units={units} onChange={(stage) => onChange({ ...venue, stage })} />
+        <LengthField label="Height, above house floor" noun="height" value={venue.stage.heightM} units={units} range={LIMITS.up} onChange={(heightM) => onChange({ ...venue, stage: { ...venue.stage, heightM } })} />
       </Section>
 
       <Section name="Speakers">
@@ -173,7 +192,7 @@ export function RoomForm({ venue, units, onChange }: Props) {
       </Section>
 
       <Section name="Audience">
-        <AreaFields area={venue.audience} units={units} onChange={(audience) => onChange({ ...venue, audience })} />
+        <AreaFields area={venue.audience} labels={AUDIENCE_LABELS} units={units} onChange={(audience) => onChange({ ...venue, audience })} />
         <LengthField label="Ear height" noun="height" value={venue.audience.earHeightM} units={units} range={LIMITS.up} onChange={(earHeightM) => onChange({ ...venue, audience: { ...venue.audience, earHeightM } })} />
         <SelectField label="Crowd or seating" value={venue.audience.materialId} onChange={(materialId) => onChange({ ...venue, audience: { ...venue.audience, materialId } })}>
           <MaterialOptions groups={['Audience and seating']} />

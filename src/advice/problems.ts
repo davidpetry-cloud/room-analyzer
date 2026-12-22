@@ -41,10 +41,10 @@ export const DECAY_TARGET = { minS: 0.6, maxS: 1.2, minVolumeM3: 1000, maxVolume
 export const SURFACE_NAMES: Record<SurfaceId, string> = {
   floor: 'floor',
   ceiling: 'ceiling',
-  stageWall: 'stage wall',
-  backWall: 'back wall',
-  leftWall: 'left wall',
-  rightWall: 'right wall',
+  stageWall: 'upstage wall',
+  backWall: 'rear house wall',
+  leftWall: 'house left wall',
+  rightWall: 'house right wall',
 };
 
 const LOWEST_HZ = 20;

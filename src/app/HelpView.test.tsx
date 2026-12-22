@@ -41,3 +41,11 @@ it('credits David Petry on every page', () => {
     cleanup();
   }
 });
+
+it('explains stage directions, and that house left is stage right', () => {
+  location.hash = '#help';
+  render(<App />);
+  const part = screen.getByRole('region', { name: 'Stage directions' });
+  for (const term of ['Upstage', 'Downstage', 'Center stage', 'Offstage', 'Apron', 'House']) expect(within(part).getByText(term)).toBeTruthy();
+  expect(part.textContent).toContain('House left is stage right, and it’s where the left main speaker goes');
+});

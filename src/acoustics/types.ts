@@ -1,4 +1,5 @@
-/** Meters, seconds, hertz and °C throughout. x runs from the stage wall, y from the left wall, z from the floor. */
+/** Meters, seconds, hertz and °C throughout. x runs from the upstage wall (stageWall),
+ * y from the house left wall (leftWall, on stage right), z from the house floor. */
 export type Vec3 = { x: number; y: number; z: number };
 export type Room = { lengthM: number; widthM: number; heightM: number };
 export type Band = 125 | 250 | 500 | 1000 | 2000 | 4000;

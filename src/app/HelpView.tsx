@@ -1,7 +1,7 @@
 const PREDICT = [
   ['Describe the room.', 'Under Your venue, type the length, width and height. If you know how long sound lingers (RT60), add it too.'],
   ['Choose the materials.', 'Open Surfaces and pick what the floor, ceiling and walls are made of.'],
-  ['Place everything.', 'Open Stage and Speakers, or drag the markers on the room plan. You can also select a marker and move it with the arrow keys.'],
+  ['Place everything.', 'Open Stage to set its width, depth and height. Then open Speakers, or drag the markers on the room plan. You can also select a marker and move it with the arrow keys.'],
   ['Pick a problem.', 'The list starts with the most serious. The room plan then shows where a boom is loud and where it is quiet.'],
   ['Read the fixes in order.', 'Start with placement, because it is often free. EQ comes last, because it can’t change the room.'],
 ];
@@ -14,7 +14,7 @@ const MEASURE = [
   ['Read what to fix.', 'Make one change at a time, then measure again to see if it helped.'],
 ];
 const PLAN = [
-  ['Place your seats.', 'On Measure, add how far each seat is from the stage wall and the left wall. With three or more, at least 3.3 ft (1 m) apart, the app can check its prediction against your room.'],
+  ['Place your seats.', 'On Measure, add how far each seat is from the upstage wall and the house left wall. With three or more, at least 3.3 ft (1 m) apart, the app can check its prediction against your room.'],
   ['Open Fix.', 'It lists every problem, best supported first. Confirmed by both means the prediction and your measurements agree.'],
   ['Look at the previews.', 'Each one estimates what a change would do before you buy or move anything, and says so when it wouldn’t help.'],
 ];
@@ -23,6 +23,17 @@ const VERDICTS = [
   ['Delay', 'One speaker arrives early. Add the delay shown in your mixer or speaker processor.'],
   ['EQ', 'Most seats hear this pitch too loudly. Enter the cut shown in your equalizer.'],
   ['Leave alone', 'Sound cancels itself here. Boosting it wastes power and can overload the speaker.'],
+];
+
+const TERMS = [
+  ['Upstage', 'Toward the back of the stage, away from the audience.'],
+  ['Downstage', 'Toward the audience.'],
+  ['Stage left and stage right', 'The performer’s left and right, facing the audience.'],
+  ['Center stage', 'The middle of the stage.'],
+  ['Offstage', 'Beside the stage, out of the playing area. In a theater, these spaces are the wings.'],
+  ['Apron', 'The part of a theater stage in front of the proscenium, the frame around the stage opening. Include it when you enter the stage depth here, even if the theater’s own drawings measure from the frame.'],
+  ['House', 'Where the audience sits.'],
+  ['House left and house right', 'The audience’s left and right, facing the stage. House left is stage right, and it’s where the left main speaker goes.'],
 ];
 
 const Steps = ({ steps }: { steps: string[][] }) => (
@@ -53,6 +64,13 @@ export function HelpView() {
         <h3 id="help-plan">Decide what to fix</h3>
         <Steps steps={PLAN} />
         <p><a href="#fix">Go to Fix</a>.</p>
+      </section>
+      <section className="panel" aria-labelledby="help-terms">
+        <h3 id="help-terms">Stage directions</h3>
+        <p>The app treats the stage as a rectangle with the audience on one side. For a thrust stage or theater in the round, treat the results as a rough guide.</p>
+        <dl>
+          {TERMS.map(([name, meaning]) => <div key={name}><dt>{name}</dt><dd>{meaning}</dd></div>)}
+        </dl>
       </section>
       <section className="panel" aria-labelledby="help-verdicts">
         <h3 id="help-verdicts">What the results mean</h3>
