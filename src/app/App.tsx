@@ -1,0 +1,99 @@
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import type { Venue } from '../acoustics/types';
+import { analyze } from '../advice/problems';
+import { demoVenue } from '../data/demoVenue';
+import { emptyVenue } from '../data/emptyVenue';
+import { RoomForm } from './RoomForm';
+import { autosave, exportProject, importProject, loadAutosave } from './storage';
+import { defaultUnits, type Units } from './units';
+
+type Notice = { kind: 'info' | 'error'; text: string; undo?: Venue };
+
+function download(venue: Venue) {
+  const url = URL.createObjectURL(new Blob([exportProject(venue)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${venue.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() || 'room'}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function App() {
+  const [saved] = useState(loadAutosave);
+  const [venue, setVenue] = useState<Venue>(saved.venue ?? demoVenue);
+  const [units, setUnits] = useState<Units>(saved.units ?? defaultUnits(navigator.language));
+  const [canSave, setCanSave] = useState(() => autosave(venue, units));
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** Changes whenever a whole project is swapped in, so half-typed fields are dropped. */
+  const [revision, setRevision] = useState(0);
+
+  const settled = useDeferredValue(venue);
+  const analysis = useMemo(() => analyze(settled), [settled]);
+  const count = analysis.problems.length;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setCanSave(autosave(venue, units)), 500);
+    return () => clearTimeout(timer);
+  }, [venue, units]);
+
+  const replace = (next: Venue, text: string, undo?: Venue) => {
+    setVenue(next);
+    setRevision((r) => r + 1);
+    setNotice({ kind: 'info', text, ...(undo ? { undo } : {}) });
+  };
+
+  const fileInput = useRef<HTMLInputElement>(null);
+  const open = async (file: File) => {
+    const result = importProject(await file.text().catch(() => ''));
+    if (result.ok) replace(result.venue, `Opened ${result.venue.name || 'project'}.`, venue);
+    else setNotice({ kind: 'error', text: `${file.name} can’t be opened. ${result.reason}` });
+    fileInput.current!.value = '';
+  };
+
+  return (
+    <>
+      <header className="top">
+        <h1>Room Analyzer</h1>
+        <div className="actions">
+          <button type="button" onClick={() => replace(emptyVenue, 'Started a new room.', venue)}>New room</button>
+          <button type="button" onClick={() => replace(demoVenue, 'Loaded the sample room.', venue)}>Load sample room</button>
+          <label className="button file">
+            Open project
+            <input ref={fileInput} type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0] && void open(e.target.files[0])} />
+          </label>
+          <button type="button" onClick={() => download(venue)}>Export project</button>
+        </div>
+        <fieldset className="units">
+          <legend className="sr-only">Units</legend>
+          {([['ft', 'Feet'], ['m', 'Meters']] as const).map(([value, label]) => (
+            <label key={value}>
+              <input type="radio" name="units" value={value} checked={units === value} onChange={() => setUnits(value)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+      </header>
+
+      {notice && (
+        <div className={`notice ${notice.kind}`}>
+          <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
+          {notice.undo && (
+            <button type="button" onClick={() => replace(notice.undo!, 'Went back to your previous room.')}>Undo</button>
+          )}
+          <button type="button" className="quiet" onClick={() => setNotice(null)}>Dismiss</button>
+        </div>
+      )}
+      {!canSave && <p className="notice error">Autosave is off in this browser. Export your project to keep it.</p>}
+
+      <main>
+        <section className="setup" aria-labelledby="setup-title">
+          <h2 id="setup-title">Your venue</h2>
+          <RoomForm key={revision} venue={venue} units={units} onChange={setVenue} />
+        </section>
+        <section className="problems" aria-labelledby="problems-title">
+          <h2 id="problems-title">{count === 1 ? '1 likely problem' : `${count} likely problems`}</h2>
+        </section>
+      </main>
+    </>
+  );
+}
