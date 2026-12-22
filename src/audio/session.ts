@@ -1,12 +1,13 @@
-import type { Timeline } from '../measure/signals';
-import type { Recording } from '../measure/types';
+import { sweep, type Timeline } from '../measure/signals';
+import { CHIRP, type Recording, type Side } from '../measure/types';
+import { collector } from './collector';
 import type { Microphone } from './microphone';
 
 export type RunError = 'stopped' | 'unplugged' | 'sampleRate' | 'mono' | 'lost';
 export type RunResult = { ok: true; recording: Recording; timeline: Timeline } | { ok: false; reason: RunError };
 export type Run = { result: Promise<RunResult>; stop(): void };
 
-const START_S = 0.2;
+const START_S = 0.3;
 /** Sound can take this long to get through the computer. */
 const LATENCY_S = 1;
 const FADE_S = 0.03;
@@ -72,30 +73,50 @@ export function playAndRecord(
     player.buffer = buffer;
     player.connect(volume);
 
-    const samples = new Float32Array(timeline.left.length + Math.round(LATENCY_S * sampleRate));
     const firstFrame = Math.round((context.currentTime + START_S) * sampleRate);
-    let nextFrame: number | undefined;
+    const recorded = collector(timeline.left.length + Math.round(LATENCY_S * sampleRate), firstFrame);
+    let blocks = 0;
     recorder.port.onmessage = ({ data }: MessageEvent<{ frame: number; samples: Float32Array }>) => {
-      if (nextFrame !== undefined && data.frame !== nextFrame) return finish({ ok: false, reason: 'lost' });
-      nextFrame = data.frame + data.samples.length;
-      for (let i = 0; i < data.samples.length; i++) {
-        const at = data.frame + i - firstFrame;
-        if (at >= 0 && at < samples.length) samples[at] = data.samples[i];
-      }
-      if (nextFrame - firstFrame >= samples.length) finish({ ok: true, recording: { samples, sampleRate }, timeline });
+      blocks++;
+      const state = recorded.add(data.frame, data.samples);
+      if (state === 'lost') finish({ ok: false, reason: 'lost' });
+      if (state === 'done') finish({ ok: true, recording: { samples: recorded.samples, sampleRate }, timeline });
     };
     player.start(firstFrame / sampleRate);
 
-    let lastFrame = -1;
+    let before = -1;
     let still = 0;
     timer = setInterval(() => {
-      still = nextFrame === lastFrame ? still + 0.2 : 0;
-      lastFrame = nextFrame ?? -1;
+      still = blocks === before ? still + 0.2 : 0;
+      before = blocks;
       if (still >= STALLED_S) return finish({ ok: false, reason: 'lost' });
-      onProgress(Math.min(1, Math.max(0, ((nextFrame ?? 0) - firstFrame) / samples.length)));
+      onProgress(recorded.share());
     }, 200);
   };
-  run().catch(() => finish({ ok: false, reason: 'lost' }));
+  run().catch((error: unknown) => {
+    console.error(error);
+    finish({ ok: false, reason: 'lost' });
+  });
 
   return { result, stop: () => finish({ ok: false, reason: 'stopped' }) };
+}
+
+/** Plays one short chirp, so people can hear which speaker is which. */
+export async function playCheck(side: Side, levelDb: number): Promise<void> {
+  const context = new AudioContext();
+  try {
+    await context.resume();
+    const sound = sweep(context.sampleRate, CHIRP).map((v) => v * 10 ** (levelDb / 20));
+    const buffer = context.createBuffer(2, sound.length, context.sampleRate);
+    buffer.copyToChannel(Float32Array.from(sound), side === 'left' ? 0 : 1);
+    const player = context.createBufferSource();
+    player.buffer = buffer;
+    player.connect(context.destination);
+    await new Promise((done) => {
+      player.onended = done;
+      player.start();
+    });
+  } finally {
+    await context.close();
+  }
 }

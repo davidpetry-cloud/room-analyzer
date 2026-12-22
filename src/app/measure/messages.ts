@@ -1,0 +1,22 @@
+import type { MicError } from '../../audio/microphone';
+import type { RunError } from '../../audio/session';
+import type { FailureReason } from '../../measure/analyze';
+
+export const MESSAGES: Record<MicError | RunError | FailureReason, string> = {
+  refused: 'Microphone access is blocked. Allow it in your browser’s site settings, then try again.',
+  none: 'No microphone found. Plug one in, then try again.',
+  busy: 'The microphone wouldn’t start. Close any other app that is using it, then try again.',
+  unsupported: 'This browser can’t record here. Use a current version of Chrome, Edge, Firefox or Safari.',
+  unplugged: 'The microphone was disconnected, so this measurement wasn’t saved. Plug it back in and turn it on again.',
+  sampleRate: 'This browser can’t use this microphone with these speakers. Set both to 48 kHz in your computer’s sound settings.',
+  mono: 'This computer is playing one channel, so left and right can’t be compared. Connect a stereo output, then try again.',
+  lost: 'Some of the sound was lost, so this measurement wasn’t saved. Close other busy apps, then repeat.',
+  stopped: 'Stopped. Nothing was saved.',
+  silent: 'The microphone recorded silence. Check that it isn’t muted and that the right one is chosen.',
+  clipped: 'Too loud for the microphone. Lower the level or the microphone gain, then repeat.',
+  noisy: 'The room was too noisy for a clear result. Wait for quiet or go one step louder, then repeat.',
+  oneSide: 'Only one side was heard. Use Play left and Play right to check both speakers, then repeat.',
+  noChirp: 'The test tone wasn’t heard clearly. Check that the left speaker is on, then repeat.',
+  drift: 'The timing between your microphone and speakers was unstable. Repeat, and use one audio interface for both if you can.',
+  subwoofer: 'One side has no treble, so it looks like a subwoofer. This version can’t time subwoofers reliably.',
+};

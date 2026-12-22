@@ -4,15 +4,20 @@ import type { Venue } from '../acoustics/types';
 import { lowResponse } from '../acoustics/response';
 import { analyze, audienceCenter, bassSource, fitToRoom, followProblem, type Problem } from '../advice/problems';
 import { demoVenue } from '../data/demoVenue';
+import { NO_MEASUREMENTS } from '../advice/measured';
 import { emptyVenue } from '../data/emptyVenue';
 import { FixPanel } from './FixPanel';
+import { MeasureView } from './measure/MeasureView';
 import { ProblemList } from './ProblemList';
 import { ResponseGraph } from './ResponseGraph';
 import { RoomForm } from './RoomForm';
 import { RoomView } from './RoomView';
-import { NO_MEASUREMENTS } from '../advice/measured';
 import { autosave, exportProject, importProject, loadAutosave, type Project } from './storage';
 import { defaultUnits, type Units } from './units';
+
+type View = 'predict' | 'measure';
+const viewFromLink = (): View => (location.hash === '#measure' ? 'measure' : 'predict');
+const focusView = () => document.querySelector<HTMLElement>('main h2')?.focus();
 
 type Notice = { kind: 'info' | 'error'; text: string; undo?: Project };
 
@@ -83,7 +88,20 @@ export function App() {
     setNotice({ kind: 'info', text, undo: project });
   };
 
-  const setupHeading = useRef<HTMLHeadingElement>(null);
+  const [view, setView] = useState(viewFromLink);
+  useEffect(() => {
+    const follow = () => setView(viewFromLink());
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+  const shown = useRef(view);
+  useEffect(() => {
+    if (shown.current === view) return;
+    shown.current = view;
+    window.scrollTo(0, 0);
+    focusView();
+  }, [view]);
+
   const fileInput = useRef<HTMLInputElement>(null);
   const open = async (file: File) => {
     const result = importProject(await file.text().catch(() => ''));
@@ -96,6 +114,11 @@ export function App() {
     <>
       <header className="top">
         <h1>Room Analyzer</h1>
+        <nav className="steps" aria-label="Steps">
+          {([['predict', 'Predict'], ['measure', 'Measure']] as const).map(([id, label]) => (
+            <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a>
+          ))}
+        </nav>
         <div className="actions">
           <button type="button" onClick={() => replace({ venue: emptyVenue, measurements: NO_MEASUREMENTS }, 'Started a new room.')}>New room</button>
           <button type="button" onClick={() => replace({ venue: demoVenue, measurements: NO_MEASUREMENTS }, 'Loaded the sample room.')}>Load sample room</button>
@@ -124,14 +147,23 @@ export function App() {
               Go back to {roomName(notice.undo.venue)}
             </button>
           )}
-          <button type="button" className="quiet" onClick={() => { setupHeading.current?.focus(); setNotice(null); }}>Dismiss</button>
+          <button type="button" className="quiet" onClick={() => { focusView(); setNotice(null); }}>Dismiss</button>
         </div>
       )}
       {!canSave && <p className="notice error">Autosave is off in this browser. Export your project to keep it.</p>}
 
+      {view === 'measure' ? (
+        <MeasureView
+          key={revision}
+          venue={venue}
+          units={units}
+          measurements={project.measurements}
+          onChange={(change) => setProject((p) => ({ ...p, measurements: change(p.measurements) }))}
+        />
+      ) : (
       <main>
         <section className="setup" aria-labelledby="setup-title">
-          <h2 id="setup-title" ref={setupHeading} tabIndex={-1}>Your venue</h2>
+          <h2 id="setup-title" tabIndex={-1}>Your venue</h2>
           <RoomForm key={revision} venue={venue} units={units} onChange={setVenue} />
         </section>
         <section className="drawing" aria-labelledby="drawing-title">
@@ -152,6 +184,7 @@ export function App() {
           <ResponseGraph points={response} problems={analysis.problems} selectedId={selected?.id} />
         </section>
       </main>
+      )}
       <p className="sr-only" aria-live="polite" data-testid="live">{announcement}</p>
     </>
   );
