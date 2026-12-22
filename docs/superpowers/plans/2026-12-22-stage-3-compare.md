@@ -36,7 +36,9 @@ Simulated rooms, 2026-12-22. This doesn't prove accuracy in a real room.
 | Is a matching pitch enough? | Within 3%: 51 to 66% of booms matched the right room, and 17 to 26% matched a wrong one | Pitch alone is only a "Possible match" |
 | Do bass curves at known seats tell rooms apart? | Typical fit with 2% room and 0.3 m seat errors: 0.89. Wrong rooms: about 0.1 | Fit of 0.6 or more is needed to confirm |
 | What if the room is entered 5% wrong? | Typical fit falls to about 0.7, and 2 to 30% of right rooms are missed | Below 0.6, suggest checking the room's size |
-| Does the placement advice help? | 354 suggestions in 40 rooms: 232 quieter, 110 no real change, 12 louder | Show the preview beside the advice, and say when it doesn't help |
+| Does the placement advice help? | 354 suggestions in 40 rooms, both subwoofers playing together: 182 quieter, 110 no real change, 62 louder. Most also made another boom at least 3 dB louder | Show the preview beside the advice, and say when it doesn't help or makes something else worse |
+
+Corrected while building: the first version of the last row counted each subwoofer on its own and found 232 quieter and 12 louder. Two subwoofers playing the same signal already cancel some booms, which that missed.
 
 ## Review Focus
 
@@ -109,7 +111,7 @@ export function previewDelay(pairs: PairResult[], delay: { side: Side; ms: numbe
 
 Before and after must share one reference level, so `lowResponse` gains an option to return levels without its own averaging. Decay uses `1/after = 1/before + area x (panel - replaced) / (0.161 x volume)` in each band.
 
-- [ ] **Step 1: Write the failing tests:** in the sample club, moving the subs for 51.5 Hz lowers it by more than 5 dB; for 57.2 Hz the summary says it makes no real difference; a -6 dB cut at 120 Hz with Q 8 lowers 120 Hz by 6.0 and 110 Hz by 2.1 dB; panels shorten 1000 Hz more than 125 Hz; seats of +9.9 and +8.0 ms with 9.0 ms of delay become 0.9 and -1.0 ms; angles and bass traps return `none` with a reason.
+- [ ] **Step 1: Write the failing tests:** in the sample club, moving the subs for 80.1 Hz lowers it by more than 5 dB; for 45.8 Hz the summary says it makes no real difference; for 51.5 Hz it says the move makes it louder; a -6 dB cut at 120 Hz with Q 8 lowers 120 Hz by 6.0 and 110 Hz by 2.1 dB; panels shorten 1000 Hz more than 125 Hz; seats of +9.9 and +8.0 ms with 9.0 ms of delay become 0.9 and -1.0 ms; angles and bass traps return `none` with a reason.
 - [ ] **Step 2: Run** `npx vitest run src/advice src/acoustics`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the same command. Expected: PASS.

@@ -19,6 +19,8 @@ export type Fix = {
   eq?: PeakFilter;
   delayMs?: number;
   panelAreaM2?: number;
+  /** The suggested move that is nearest the stage's middle, for the preview. */
+  move?: { axis: 'x' | 'y' | 'z'; toM: number; speakerIds: string[] };
 };
 
 export const FIRE = 'Check that materials meet local fire rules for public venues.';
@@ -47,6 +49,7 @@ function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): F
   const mains = venue.speakers.filter((s) => s.kind === 'main');
   const speakers = subs.length || !mains.length ? 'subwoofers' : 'speakers';
   const partial = waves > 1 ? `This quiets only one of the ${waves} standing waves at this pitch. ` : '';
+  const speakerIds = (subs.length ? subs : mains).map((s) => s.id);
   const placement = {
     kind: 'placement' as const,
     limits: `${partial}Moving speakers can make a neighboring standing wave louder, so move one thing at a time and listen.`,
@@ -71,6 +74,7 @@ function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): F
       effect,
       action: `${verb} the subwoofers so their centers sit about ${height} above the floor.`,
       safety: ['Secure raised speakers so they can’t tip or slide.'],
+      ...(subs.length && { move: { axis: 'z' as const, toM: lowest, speakerIds } }),
     };
   }
 
@@ -100,6 +104,9 @@ function wavePlacement(mode: Mode, waves: number, venue: Venue, units: Units): F
     recommended: true,
     action: `${subs.length || mains.length ? 'Move' : 'Place'} the ${speakers} so they sit ${nearest(free)} from the ${wall}.`,
     effect: 'Speakers feed this standing wave least from these spots. Listeners hear it least there too.',
+    ...(speakerIds.length && {
+      move: { axis: alongLength ? ('x' as const) : ('y' as const), toM: free.reduce((a, b) => (Math.abs(b - middle) < Math.abs(a - middle) ? b : a)), speakerIds },
+    }),
   };
 }
 
