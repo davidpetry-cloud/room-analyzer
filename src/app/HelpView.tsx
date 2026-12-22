@@ -66,6 +66,7 @@ export function HelpView() {
           <li>Predictions are estimates. Measure before you buy treatment or set EQ.</li>
           <li>Your room and results are saved only in this browser. Press Export project to keep a copy or move it to another computer.</li>
           <li>Recordings are never saved, and nothing is sent anywhere. Leaving the Measure page turns the microphone off.</li>
+          <li>Curious how it works? <a href="#math">See the math</a>, with examples from your own room.</li>
           <li>Have a qualified rigger install anything overhead, and check that materials meet local fire rules.</li>
         </ul>
       </section>

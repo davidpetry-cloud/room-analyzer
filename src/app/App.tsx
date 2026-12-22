@@ -8,6 +8,7 @@ import { NO_MEASUREMENTS, type Measurements } from '../advice/measured';
 import { emptyVenue } from '../data/emptyVenue';
 import { FixPanel } from './FixPanel';
 import { HelpView } from './HelpView';
+import { MathView } from './MathView';
 import { MeasureView } from './measure/MeasureView';
 import { MAX_SEATS } from './limits';
 import { placeSeat } from './measure/SeatPosition';
@@ -22,8 +23,11 @@ import { applyTheme, loadTheme, THEMES } from './theme';
 import { defaultUnits, type Units } from './units';
 
 const VIEWS = [['predict', 'Predict'], ['measure', 'Measure'], ['fix', 'Fix'], ['help', 'How to use']] as const;
-type View = (typeof VIEWS)[number][0];
-const viewFromLink = (): View => VIEWS.find(([id]) => location.hash === `#${id}`)?.[0] ?? 'predict';
+/** Reference pages are linked at the bottom, so the top stays about the work itself. */
+const REFERENCE = [['math', 'The math']] as const;
+const PAGES = [...VIEWS, ...REFERENCE] as const;
+type View = (typeof PAGES)[number][0];
+const viewFromLink = (): View => PAGES.find(([id]) => location.hash === `#${id}`)?.[0] ?? 'predict';
 const focusView = () => document.querySelector<HTMLElement>('main h2')?.focus();
 
 const UNITS = [['ft', 'Feet'], ['m', 'Meters']] as const;
@@ -147,7 +151,7 @@ export function App() {
 
   const [view, setView] = useState(viewFromLink);
   useEffect(() => {
-    document.title = `${VIEWS.find(([id]) => id === view)![1]} | Room Analyzer`;
+    document.title = `${PAGES.find(([id]) => id === view)![1]} | Room Analyzer`;
   }, [view]);
   useEffect(() => {
     const follow = () => setView(viewFromLink());
@@ -220,7 +224,7 @@ export function App() {
         {!canSave && <p className="notice error">Your latest changes aren’t saved in this browser. Export your project to keep them.</p>}
       </div>
 
-      {view === 'help' ? <HelpView /> : view === 'fix' ? (
+      {view === 'help' ? <HelpView /> : view === 'math' ? <MathView venue={settled} units={units} /> : view === 'fix' ? (
         <PlanView
           key={revision}
           venue={settled}
@@ -277,6 +281,7 @@ export function App() {
       )}
       <footer className="credit">
         <p>Created by David Petry</p>
+        {REFERENCE.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{label}</a>)}
       </footer>
       <p className="sr-only" aria-live="polite" data-testid="live">{announcement}</p>
     </>
