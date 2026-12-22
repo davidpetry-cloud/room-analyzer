@@ -2,8 +2,7 @@
 
 ## Report a problem
 
-- **While this repository is private:** tell the owner directly.
-- **If it becomes public:** use **Report a vulnerability** on the repository's Security tab, once the owner has turned on private vulnerability reporting. Please don't open a public issue.
+Open the repository's **Security and quality** tab and choose **Report a vulnerability**. Only the owner sees the report. Please don't describe the problem in a public issue. If that button is missing, open an issue that asks for a private way to get in touch, and leave out the details.
 
 Include what you did, what happened, and which browser you used. Leave out anything personal, such as an exported project for a real venue.
 

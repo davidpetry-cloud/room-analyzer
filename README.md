@@ -2,6 +2,10 @@
 
 **Find out why a room booms before you load in the PA.**
 
+### [Open Room Analyzer](https://davidpetry-cloud.github.io/room-analyzer/)
+
+It's free and runs in your browser, with nothing to install.
+
 Describe a venue, and Room Analyzer predicts the sound problems it is likely to have. Then measure the real room with a microphone. For each problem it explains what to do: placement, materials, angles, delay, EQ, or nothing at all. You don't need an account, and you can predict without a microphone.
 
 <picture>
@@ -28,6 +32,11 @@ You need a laptop or desktop, a microphone, and speakers connected to it. A meas
 3. Press **Compare timing** to see which speaker arrives first.
 4. Read **What to fix**. Each item is marked Treatment, Delay, EQ or Leave alone.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/what-to-fix-dark.png">
+  <img alt="Sample results, marked as simulated. Three things to fix, in order: 42 hertz keeps ringing, so fit tuned bass traps; the left speaker arrives 9.9 milliseconds early, so delay it; and a boom at 42 hertz, so cut 9.5 decibels." src="docs/images/what-to-fix-light.png">
+</picture>
+
 You also get graphs of frequency response, fading sound (a waterfall plot), decay time, reflections and phase. Every graph has a summary in words and a table. No microphone? Press **Load sample measurements**.
 
 | Browser | Measuring |
@@ -37,7 +46,7 @@ You also get graphs of frequency response, fading sound (a waterfall plot), deca
 | Safari on a Mac | Not tested yet. It can't confirm that noise suppression and automatic gain are off, so the app warns you. |
 | Phones and tablets | Can't measure. Predict and saved results still work. |
 
-## Run it
+## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22.12 or later.
 
@@ -86,14 +95,13 @@ With [Claude Code](https://code.claude.com/docs), open this folder and try:
 
 `CLAUDE.md` holds the project's rules. `.claude/settings.json` only tightens permissions: it keeps Claude away from secret files and makes it ask before pushing, installing or publishing.
 
-## Put it online
+## Update the live app
 
-Nothing is published automatically. The **Publish** workflow puts the app on GitHub Pages only when the owner starts it.
+Merging a change doesn't publish it. To update the live app, the owner opens **Actions > Publish** and presses **Run workflow** on the `main` branch. It runs the unit and browser checks first, and publishes only if they pass.
 
-1. Once, in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. On GitHub's free plan, the repository must be public.
-2. In **Actions > Publish**, press **Run workflow** on the `main` branch. It runs the unit and browser checks first, and publishes only if they pass.
+To publish your own copy, set **Settings > Pages > Source** to **GitHub Actions** first. On GitHub's free plan, the repository must be public.
 
-The app then appears at `https://davidpetry-cloud.github.io/room-analyzer/`. Repeat step 2 to publish an update. To take the app offline, open **Settings > Pages** and choose **Unpublish site** from the menu beside the address.
+To take the app offline, open **Settings > Pages** and choose **Unpublish site** from the menu beside the address.
 
 ## What's next
 
