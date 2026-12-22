@@ -18,7 +18,7 @@ export function FixPanel({ problem, venue, analysis, units, headingRef }: Props)
   return (
     <>
       <h2 id="fix-title" ref={headingRef} tabIndex={-1}>How to fix: {problem.title}</h2>
-      <ol className="fixes" aria-label="Fixes, best first">
+      <ol className="fixes" aria-label="Fixes, in the order to try them">
         {fixesFor(problem, venue, analysis, units).map((fix) => (
           <li key={fix.kind} className={fix.recommended ? 'fix' : 'fix weak'}>
             <div className="fix-head">

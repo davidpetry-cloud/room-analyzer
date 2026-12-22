@@ -6,7 +6,7 @@ import { lowResponse } from '../acoustics/response';
 import type { BandValues, SurfaceId, Venue } from '../acoustics/types';
 import { formatArea, formatLength, type Units } from '../app/units';
 import { MATERIALS } from '../data/materials';
-import { audienceCenter, fitToRoom, modeAxis, SURFACE_NAMES, type Analysis, type Problem } from './problems';
+import { audienceCenter, bassSource, fitToRoom, modeAxis, SURFACE_NAMES, type Analysis, type Problem } from './problems';
 
 export type FixKind = 'placement' | 'materials' | 'angles' | 'delay' | 'eq';
 export type Fix = {
@@ -40,7 +40,7 @@ function standingWaveFixes(problem: Problem, venue: Venue, analysis: Analysis, u
   const mode = problem.modes![0]!;
   const axis = modeAxis(mode);
   const order = Math.max(...mode.n);
-  const source = venue.speakers.find((s) => s.kind === 'sub') ?? venue.speakers.find((s) => s.kind === 'main');
+  const source = bassSource(venue);
   const speakers = venue.speakers.some((s) => s.kind === 'sub') ? 'subwoofers' : 'speakers';
   const partial =
     problem.modes!.length > 1 ? `This quiets only one of the ${problem.modes!.length} standing waves at this pitch. ` : '';

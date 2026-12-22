@@ -31,7 +31,7 @@ it('moves focus to the chosen problem’s fixes, in order', async () => {
   await user.click(screen.getByRole('button', { name: /Boom at 42\.9 Hz/ }));
   const heading = screen.getByRole('heading', { name: /Boom at 42\.9 Hz/ });
   expect(document.activeElement).toBe(heading);
-  const list = screen.getByRole('list', { name: 'Fixes, best first' });
+  const list = screen.getByRole('list', { name: 'Fixes, in the order to try them' });
   expect(within(list).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Placement', 'Materials', 'Angles', 'EQ']);
   const angles = within(list).getByRole('heading', { name: 'Angles' }).closest('li')!;
   expect(angles.textContent).toContain('Won’t solve this');

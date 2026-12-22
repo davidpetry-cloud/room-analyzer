@@ -103,6 +103,11 @@ export function audienceCenter(venue: Venue): Vec3 {
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z };
 }
 
+/** The speaker that feeds the room's bass: the first subwoofer, or else the first main. */
+export function bassSource(venue: Venue): Speaker | undefined {
+  return venue.speakers.find((s) => s.kind === 'sub') ?? venue.speakers.find((s) => s.kind === 'main');
+}
+
 function audienceGrid(venue: Venue): Vec3[] {
   const { x0, x1, y0, y1 } = venue.audience;
   if (x1 <= x0 || y1 <= y0) return [audienceCenter(venue)];
