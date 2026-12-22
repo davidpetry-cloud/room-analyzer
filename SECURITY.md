@@ -18,10 +18,13 @@ Only the latest version on `main` gets fixes.
 - **Sound is never kept.** A recording stays in memory while it is analyzed, then it is dropped. Only the results are saved: curves, decay times and delays. Speech can't be recovered from them. A browser test checks that exported files hold no audio.
 - **Sound starts quietly.** Test sweeps begin at the lowest level, only you can raise it, and Stop or Escape silences them at once.
 
+On GitHub Pages, every site under the same `github.io` address shares one local storage. Publish only sites you trust there, because their code could read saved rooms.
+
 Local storage isn't encrypted. Anyone who can use the same browser profile can see saved rooms, so clear the site's data on a shared computer.
 
 ## How the code is protected
 
 - Package versions are pinned, and packages can't run scripts when they are installed.
 - Automated checks have read-only access, use no secrets, and pin each GitHub Action to an exact commit.
+- Publishing is started by hand, only from `main`, and only after the checks pass. Only the publishing step may write to GitHub Pages.
 - Dependabot suggests updates weekly, after releases have been out for seven days.

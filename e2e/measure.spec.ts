@@ -1,37 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { microphoneState, playingNow, simulateRoom } from './simulatedRoom';
+import { finish, microphoneState, playingNow, simulateRoom, start } from './simulatedRoom';
 
 const saved = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('room-analyzer.project')!).measurements as {
     seats: { name: string; levelDb: number[] }[];
     pairs: { timing: { offsetMs: number } }[];
   });
-async function start(page: Page) {
-  await page.goto('/#measure');
-  await page.getByRole('button', { name: 'Turn on microphone' }).click();
-  await expect(page.getByText('Microphone is on')).toBeVisible();
-}
-
-/** What the app says when a stutter drops some sound, or shifts it in time. Both ask for a repeat. */
-const STUTTERED = /^(Some of the sound was lost|The timing between your microphone and speakers was unstable)/;
-/**
- * Waits for a result. These tests play sound in real time, so a busy computer can stutter. The app then refuses
- * the recording, so this repeats, as a person would, up to twice. Any other message is a failure.
- */
-async function finish(page: Page, begin: () => Promise<void>, done: string) {
-  const dock = page.locator('.dock');
-  for (let tries = 1; ; tries++) {
-    await begin();
-    await expect(dock.getByRole('button', { name: 'Stop' })).toBeFocused();
-    await expect(dock.getByRole('button', { name: 'Dismiss' })).toBeVisible({ timeout: 40_000 });
-    const said = await dock.locator('p').allTextContents();
-    if (tries < 3 && said.some((text) => STUTTERED.test(text))) continue;
-    expect(said.join('')).toBe(done);
-    return;
-  }
-}
 
 test.describe('measuring a simulated room', () => {
   test.describe.configure({ timeout: 100_000 });

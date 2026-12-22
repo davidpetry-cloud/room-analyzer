@@ -65,7 +65,7 @@ Then open the address it prints.
 
 ## Your privacy
 
-Rooms and results are saved only in your browser, and in files you choose to export. The microphone turns on only when you press the button, and turns off when you press **Turn off** or leave the Measure page. Recordings are never saved. The built app has no tracking, and the browser blocks it from sending anything anywhere. See [SECURITY.md](SECURITY.md).
+Rooms and results are saved only in your browser, and in files you choose to export. The microphone turns on only when you press the button, and turns off when you press **Turn off** or leave the Measure page. Recordings are never saved. The built app has no tracking, and the browser blocks it from sending anything anywhere. If you open the app on GitHub Pages, GitHub [logs visitors' IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection) for security. See [SECURITY.md](SECURITY.md).
 
 ## Accessibility
 
@@ -85,6 +85,15 @@ With [Claude Code](https://code.claude.com/docs), open this folder and try:
 - `/add-material` to add a wall or absorber material with sourced data
 
 `CLAUDE.md` holds the project's rules. `.claude/settings.json` only tightens permissions: it keeps Claude away from secret files and makes it ask before pushing, installing or publishing.
+
+## Put it online
+
+Nothing is published automatically. The **Publish** workflow puts the app on GitHub Pages only when the owner starts it.
+
+1. Once, in the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. On GitHub's free plan, the repository must be public.
+2. In **Actions > Publish**, press **Run workflow** on the `main` branch. It runs the unit and browser checks first, and publishes only if they pass.
+
+The app then appears at `https://davidpetry-cloud.github.io/room-analyzer/`. Repeat step 2 to publish an update. To take the app offline, open **Settings > Pages** and choose **Unpublish site** from the menu beside the address.
 
 ## What's next
 
