@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SeatResult } from '../../measure/analyze';
+import { sampleMeasurements } from '../../data/sampleMeasurements';
 import { GRID, levels, WATERFALL_HZ, waterfall } from '../../measure/curves';
 import { simulatedImpulse } from '../../measure/simulate';
 import { playCurve } from '../sonify';
@@ -44,6 +45,22 @@ it('names the boom in words', () => {
     expect(Math.abs(Math.log2(hz / 42.9)), name).toBeLessThan(1 / 6);
   }
 });
+
+it('admits when noise hides which pitch fades last', () => {
+  show([seat('a', 'Bar', { clearDb: Array(240).fill(20) })]);
+  expect(figure('Fading sound').getByTestId('summary').textContent).toBe('At Bar, the room was too noisy to say which pitch fades last.');
+});
+
+it('names the boom, not a pitch beside it that only seems to ring longer', () => {
+  const { seats } = sampleMeasurements();
+  for (const s of seats) {
+    show([s]);
+    const text = figure('Fading sound').getByTestId('summary').textContent!;
+    expect(Math.abs(Math.log2(pitchIn(text) / 42.9)), text).toBeLessThan(1 / 6);
+    expect(Math.abs(Number(/about ([\d.]+) seconds/.exec(text)![1]) - 2), text).toBeLessThanOrEqual(0.2);
+    cleanup();
+  }
+}, 30_000);
 
 it('says when phase is too weak to show', () => {
   show([seat('a', 'Bar', { phaseDeg: GRID.map((hz) => (hz < 40 ? null : 10)) })]);

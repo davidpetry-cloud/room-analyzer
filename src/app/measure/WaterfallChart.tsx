@@ -9,8 +9,6 @@ const HEIGHT = 300;
 const PAD = { left: 12, right: 64, top: 14, bottom: 34 };
 const DEPTH = 9;
 const FLOOR_DB = -45;
-/** Pitches this far below the loudest are too quiet for their ringing to matter. */
-const AUDIBLE_DB = -20;
 
 export function WaterfallChart({ seat }: { seat: SeatResult }) {
   const id = useId();
@@ -20,15 +18,20 @@ export function WaterfallChart({ seat }: { seat: SeatResult }) {
   const bottom = HEIGHT - PAD.bottom;
   const tall = bottom - PAD.top - DEPTH * (db.length - 1);
 
-  const rings = ringTimes(seat.waterfall);
-  const longest = rings.reduce((best, s, i) => (db[0][i] >= AUDIBLE_DB && (best < 0 || s > rings[best]) ? i : best), -1);
-  const seconds = rings[longest];
+  // Not simply the longest time: a boom spills into the pitches beside it, and the mix there gives odd times.
+  const atEnd = db[db.length - 1];
+  const last = ringTimes(seat.waterfall, seat.clearDb).reduce<{ at: number; seconds: number } | null>(
+    (best, seconds, at) => (seconds !== null && (!best || atEnd[at] > atEnd[best.at]) ? { at, seconds } : best),
+    null,
+  );
 
   return (
     <div className="graph" role="group" aria-labelledby={id} ref={box}>
       <h3 id={id}>Fading sound</h3>
       <p data-testid="summary">
-        {`At ${seat.name}, sound around ${hz[longest].toFixed(0)} Hz rings longest, for ${seconds > 10 ? 'more than 10' : `about ${seconds.toFixed(1)}`} seconds.`}
+        {last
+          ? `At ${seat.name}, the last sound to fade is around ${hz[last.at].toFixed(0)} Hz. It takes ${last.seconds > 10 ? 'more than 10' : `about ${last.seconds.toFixed(1)}`} seconds to die away.`
+          : `At ${seat.name}, the room was too noisy to say which pitch fades last.`}
       </p>
       <svg width={width} height={HEIGHT} role="img" aria-label={`Waterfall plot at ${seat.name}: how each pitch fades over ${(db.length - 1) * stepMs} milliseconds. The same data is in the table below.`}>
         {db.map((slice, k) => {

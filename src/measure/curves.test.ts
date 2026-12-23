@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averageLevels, GRID, levels, phase, waterfall } from './curves';
+import { averageLevels, GRID, levels, phase, ringTimes, waterfall, WATERFALL_HZ, type Waterfall } from './curves';
 import { simulatedImpulse } from './simulate';
 
 const FS = 48000;
@@ -78,5 +78,35 @@ describe('waterfall', () => {
     expect(Math.max(...db[0])).toBeCloseTo(0, 6);
     expect(Math.abs(db[0][boom] - db[10][boom] - 15)).toBeLessThan(2);
     expect(db[0][speech] - db[10][speech]).toBeGreaterThan(30);
+  });
+});
+
+describe('ringing time', () => {
+  const quiet = GRID.map(() => 60);
+  /** Every pitch fades at the same rate, to a floor. */
+  const fading = (seconds: number, floorDb = -200): Waterfall => ({
+    stepMs: 50, hz: WATERFALL_HZ,
+    db: Array.from({ length: 16 }, (_, k) => WATERFALL_HZ.map(() => Math.max(floorDb, (-60 * 0.05 * k) / seconds))),
+  });
+
+  // The rest of the room interferes at first, which used to put these up to 32% out.
+  it.each([1, 3, 5])('times a boom through the rest of the room’s sound (room %s)', (seed) => {
+    const make = (n: number) => simulatedImpulse({ delayMs: 20, decayS: 1.1, modes: [{ hz: 42.9, gainDb: 12, decayS: 2 }], seed: n }, FS, 3.2);
+    const other = make(seed + 1);
+    const both = make(seed).map((v, i) => v + other[i]);
+    const seconds = ringTimes(waterfall(both, 960, FS), quiet)[nearest(WATERFALL_HZ, 42.9)]!;
+    expect(Math.abs(seconds / 2 - 1)).toBeLessThan(0.1);
+  });
+  it.each([0.05, 0.1, 0.3, 1, 4, 8, 20])('reads a clean fade of %s seconds', (seconds) => {
+    expect(ringTimes(fading(seconds), quiet)[10]! / seconds).toBeCloseTo(1, 6);
+  });
+  it('stops before the noise', () => {
+    expect(ringTimes(fading(1, -40), GRID.map(() => 40))[10]).toBeCloseTo(1, 6);
+  });
+  it('gives no time when noise is too close', () => {
+    expect(ringTimes(fading(1, -20), GRID.map(() => 20))[10]).toBeNull();
+  });
+  it('copes with a sound that never fades', () => {
+    expect(ringTimes(fading(1, 0), quiet)[10]).toBeGreaterThan(100);
   });
 });

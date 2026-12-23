@@ -3,7 +3,7 @@ import type { PeakFilter } from '../acoustics/eq';
 import type { Band, Venue } from '../acoustics/types';
 import { formatArea, type Units } from '../app/units';
 import type { PairResult, SeatResult } from '../measure/analyze';
-import { GRID, median, RING_WINDOW_S, ringTimes, WATERFALL_HZ } from '../measure/curves';
+import { FIRST_FALL_S, GRID, median, ringTimes, roughRingTimes, WATERFALL_HZ } from '../measure/curves';
 import type { Output, Side } from '../measure/types';
 import { FIRE, RIGGER } from './fixes';
 import { findDips, LEAST_SEATS, suggestCuts } from './peaks';
@@ -57,17 +57,20 @@ export function averageDecay(seats: SeatResult[], bands: Band[]): number | undef
 /** A fade must stay this far above the noise before it says anything about ringing. */
 const FADE_MARGIN_DB = 6;
 
-/** How long one pitch rings, in the middle seat. Zero when steady noise could be what lingers. */
-function ringS(seats: SeatResult[], hz: number): number {
+/**
+ * How long one pitch rings, in the middle seat. `rough` is zero when steady noise could be what lingers.
+ * `timed` is accurate, but missing when most seats were too noisy to time.
+ */
+function ringS(seats: SeatResult[], hz: number): { rough: number; timed: number | undefined } {
   const on = GRID.reduce((best, p, i) => (Math.abs(p - hz) < Math.abs(GRID[best] - hz) ? i : best), 0);
   const at = WATERFALL_HZ.reduce((best, p, i) => (Math.abs(Math.log(p / hz)) < Math.abs(Math.log(WATERFALL_HZ[best] / hz)) ? i : best), 0);
-  return median(
-    seats.map((s) => {
-      const seconds = ringTimes(s.waterfall)[at];
-      const fallDb = (60 * RING_WINDOW_S) / seconds;
-      return fallDb <= s.clearDb[on] - FADE_MARGIN_DB ? seconds : 0;
-    }),
-  );
+  const rough = seats.map((s) => {
+    const seconds = roughRingTimes(s.waterfall)[at];
+    const fallDb = (60 * FIRST_FALL_S) / seconds;
+    return fallDb <= s.clearDb[on] - FADE_MARGIN_DB ? seconds : 0;
+  });
+  const timed = known(seats.map((s) => ringTimes(s.waterfall, s.clearDb)[at] ?? undefined));
+  return { rough: median(rough), timed: 2 * timed.length > seats.length ? median(timed) : undefined };
 }
 
 function decayFindings(seats: SeatResult[], venue: Venue, units: Units): { drafts: Draft[]; notes: string[]; mid: number } {
@@ -126,13 +129,17 @@ function toneFindings(group: SeatResult[], schroeder: number, midS: number): { d
   for (const eq of suggestCuts(curves, schroeder, usable)) {
     const pitch = `${eq.hz.toFixed(0)} Hz`;
     const ring = ringS(group, eq.hz);
-    const rings = ring > RINGS_LONGER * midS;
+    // Both must agree, so the finer reading can only prevent a false alarm.
+    const rings = ring.rough > RINGS_LONGER * midS && (ring.timed ?? Infinity) > RINGS_LONGER * midS;
     if (rings) {
       drafts.push({
         id: `ring-${output}-${eq.hz}`,
         verdict: 'Treatment',
         title: `${pitch} keeps ringing${from}`,
-        why: `This pitch takes about ${ring.toFixed(1)} seconds to die away. The rest of the sound takes about ${midS.toFixed(1)}.`,
+        why:
+          ring.timed === undefined
+            ? `This pitch keeps sounding after the rest, which takes about ${midS.toFixed(1)} seconds to die away. The room was too noisy to time it.`
+            : `This pitch takes ${ring.timed > 10 ? 'more than 10' : `about ${ring.timed.toFixed(1)}`} seconds to die away. The rest of the sound takes about ${midS.toFixed(1)}.`,
         action:
           eq.hz < BASS_TRAPS_TO_HZ
             ? `Fit bass traps tuned to about ${pitch} where the boom is loudest, usually against walls and in corners.`

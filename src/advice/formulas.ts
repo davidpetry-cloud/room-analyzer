@@ -29,6 +29,7 @@ export const OWN_LIMITS = [
   '“Confirmed by both” needs three seats at least 3.3 ft (1 m) apart, and a prediction that follows the measured bass with a correlation of 0.6 or more. In simulated rooms, about 1 wrong room in 20 still passed.',
   'Predicted and measured decay times agree when they are within 30%. For timing, within 30% or 1 ms.',
   'EQ advice is limited to six cuts of up to 12 dB, and needs a peak that at least two thirds of the seats share.',
+  'A boom counts as ringing when it takes at least 1.3 times as long to fade as the rest of the sound. It is timed only when it stands at least 30 dB above the noise.',
   'Previews stop at 300 Hz, because standing waves overlap too much above it.',
 ];
 
@@ -260,7 +261,7 @@ export function formulas(input: Venue, units: Units): FormulaSection[] {
         {
           id: 'fade',
           name: 'Measured decay time',
-          plain: 'The app adds up the energy still to come at each moment, which gives a smooth fade. It reads the slope from 5 dB down to 35 dB down (T30), or to 25 dB down (T20) in a noisier room.',
+          plain: 'The app adds up the energy still to come at each moment, which gives a smooth fade. It reads the slope from 5 dB down to 35 dB down (T30), or to 25 dB down (T20) in a noisier room. It times a ringing boom the same way, at that one pitch.',
           formula: 'decay time = 60 / dB lost per second',
           words: 'Decay time, in seconds, is 60 divided by the number of decibels lost each second.',
           example: 'Sound that fades by 50 dB per second has a decay time of 60 / 50 = 1.2 seconds.',

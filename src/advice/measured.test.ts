@@ -4,7 +4,7 @@ import { mapBands } from '../acoustics/decay';
 import type { Band } from '../acoustics/types';
 import { demoVenue } from '../data/demoVenue';
 import type { PairResult, SeatResult } from '../measure/analyze';
-import { GRID, levels, waterfall } from '../measure/curves';
+import { GRID, levels, waterfall, WATERFALL_HZ } from '../measure/curves';
 import type { MeasuredDecay } from '../measure/decay';
 import { simulatedImpulse, type SimRoom } from '../measure/simulate';
 import { measuredFindings, type Finding } from './measured';
@@ -103,6 +103,21 @@ describe('treatment advice', () => {
     expect(about.map((f) => f.verdict)).toEqual(['Treatment', 'EQ']);
     expect(about[0].action).toMatch(/bass traps tuned to about 4[2-4] Hz/);
     expect(about[1].limits).toContain('EQ can’t shorten the ringing');
+  });
+
+  const boom = GRID.map((hz) => peakGainDb({ hz: 42.9, gainDb: 12, q: 6 }, hz, FS));
+  const slices = (fall: (k: number) => number) => ({ stepMs: 50 as const, hz: WATERFALL_HZ, db: Array.from({ length: 16 }, (_, k) => Array<number>(60).fill(-fall(k))) });
+  const boomy = (waterfall: SeatResult['waterfall'], clear = 60) =>
+    find([1, 2, 3].map(() => seat({ levelDb: boom, clearDb: GRID.map(() => clear), waterfall }))).findings;
+
+  it('says the room was too noisy to time a boom, instead of guessing', () => {
+    const [f] = only(boomy(slices((k) => 1.5 * k), 22), 'Treatment');
+    expect(f.title).toMatch(/keeps ringing/);
+    expect(f.why).toBe('This pitch keeps sounding after the rest, which takes about 1.0 seconds to die away. The room was too noisy to time it.');
+  });
+
+  it('does not call a boom ringing when only its first moments fade slowly', () => {
+    expect(only(boomy(slices((k) => (k <= 6 ? 1.5 * k : 9 + 4 * (k - 6)))), 'Treatment')).toEqual([]);
   });
 
   it('recommends absorption for a long decay', () => {
